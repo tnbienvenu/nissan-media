@@ -1,0 +1,127 @@
+package com.exemple.lecteuraudio
+
+import android.Manifest
+import android.content.Context
+import android.content.pm.PackageManager
+import android.graphics.Color
+import android.os.Build
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.exemple.lecteuraudio.audio.EqualizerSettings
+import com.exemple.lecteuraudio.data.LibraryViewModel
+import com.exemple.lecteuraudio.data.PlaylistRepository
+import com.exemple.lecteuraudio.ui.EqualizerScreen
+import com.exemple.lecteuraudio.ui.HomeScreen
+import com.exemple.lecteuraudio.ui.LecteurTheme
+import com.exemple.lecteuraudio.ui.NowPlayingScreen
+import com.exemple.lecteuraudio.ui.PlayerConnection
+
+private enum class Screen { HOME, NOW_PLAYING, EQUALIZER }
+
+class MainActivity : ComponentActivity() {
+
+    private val player = PlayerConnection()
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
+        )
+        super.onCreate(savedInstanceState)
+        EqualizerSettings.init(this)
+        PlaylistRepository.init(this)
+        setContent { LecteurTheme { App(player) } }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        player.connect(this)
+    }
+
+    override fun onStop() {
+        player.disconnect()
+        super.onStop()
+    }
+}
+
+private fun isGranted(context: Context, permission: String) =
+    ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
+
+@Composable
+private fun App(player: PlayerConnection, vm: LibraryViewModel = viewModel()) {
+    val context = LocalContext.current
+    var screen by rememberSaveable { mutableStateOf(Screen.HOME) }
+    var beforeEq by rememberSaveable { mutableStateOf(Screen.HOME) }
+
+    val audioPermission = if (Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_AUDIO
+                          else Manifest.permission.READ_EXTERNAL_STORAGE
+    val videoPermission = if (Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_VIDEO
+                          else Manifest.permission.READ_EXTERNAL_STORAGE
+    val permissions = remember {
+        if (Build.VERSION.SDK_INT >= 33) arrayOf(
+            Manifest.permission.READ_MEDIA_AUDIO,
+            Manifest.permission.READ_MEDIA_VIDEO,
+            Manifest.permission.POST_NOTIFICATIONS,
+        ) else arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE)
+    }
+
+    var musicGranted by remember { mutableStateOf(isGranted(context, audioPermission)) }
+    var videoGranted by remember { mutableStateOf(isGranted(context, videoPermission)) }
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+        musicGranted = isGranted(context, audioPermission)
+        videoGranted = isGranted(context, videoPermission)
+    }
+    LaunchedEffect(Unit) { if (!musicGranted || !videoGranted) launcher.launch(permissions) }
+    LaunchedEffect(musicGranted) { if (musicGranted) vm.load() }
+    LaunchedEffect(videoGranted) { if (videoGranted) vm.loadVideos() }
+
+    val openEq = { beforeEq = screen; screen = Screen.EQUALIZER }
+
+    Surface(
+        color = MaterialTheme.colorScheme.background,
+        modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.systemBars),
+    ) {
+        when (screen) {
+            Screen.HOME -> HomeScreen(
+                vm = vm,
+                player = player,
+                musicGranted = musicGranted,
+                videoGranted = videoGranted,
+                onRequestPermission = { launcher.launch(permissions) },
+                onOpenPlayer = { screen = Screen.NOW_PLAYING },
+                onOpenEqualizer = openEq,
+            )
+            Screen.NOW_PLAYING -> {
+                BackHandler { screen = Screen.HOME }
+                NowPlayingScreen(player, onBack = { screen = Screen.HOME }, onOpenEqualizer = openEq)
+            }
+            Screen.EQUALIZER -> {
+                BackHandler { screen = beforeEq }
+                EqualizerScreen(onBack = { screen = beforeEq })
+            }
+        }
+    }
+}

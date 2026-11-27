@@ -1,0 +1,44 @@
+# Compile l'APK à chaque envoi de code, puis le publie dans « Releases »
+name: Compiler l'APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: SDK Android
+        uses: android-actions/setup-android@v3
+
+      - name: Gradle 8.9
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+
+      - name: Compilation
+        run: gradle assembleDebug --stacktrace
+
+      - name: Renommer l'APK
+        run: cp app/build/outputs/apk/debug/app-debug.apk NissanMedia-v${{ github.run_number }}.apk
+
+      - name: Publier la version
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.${{ github.run_number }}
+          name: Nissan Média v1.${{ github.run_number }}
+          body: "APK prêt à installer : téléchargez le fichier NissanMedia-v${{ github.run_number }}.apk ci-dessous."
+          files: NissanMedia-v${{ github.run_number }}.apk
