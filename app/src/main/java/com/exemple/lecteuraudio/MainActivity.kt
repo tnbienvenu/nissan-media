@@ -39,12 +39,13 @@ import com.exemple.lecteuraudio.ui.LecteurTheme
 import com.exemple.lecteuraudio.ui.NowPlayingScreen
 import com.exemple.lecteuraudio.ui.PlayerConnection
 import com.exemple.lecteuraudio.ui.SettingsScreen
+import com.exemple.lecteuraudio.ui.AboutScreen
 import com.exemple.lecteuraudio.normalization.LoudnessAnalyzer
 import com.exemple.lecteuraudio.normalization.LoudnessSettings
 import com.exemple.lecteuraudio.normalization.LoudnessStore
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
-private enum class Screen { HOME, NOW_PLAYING, EQUALIZER, SETTINGS }
+private enum class Screen { HOME, NOW_PLAYING, EQUALIZER, SETTINGS, ABOUT }
 
 class MainActivity : ComponentActivity() {
 
@@ -122,6 +123,7 @@ private fun App(player: PlayerConnection, vm: LibraryViewModel = viewModel()) {
                 onOpenPlayer = { screen = Screen.NOW_PLAYING },
                 onOpenEqualizer = openEq,
                 onOpenSettings = { screen = Screen.SETTINGS },
+                onOpenAbout = { screen = Screen.ABOUT },
             )
             Screen.NOW_PLAYING -> {
                 BackHandler { screen = Screen.HOME }
@@ -135,6 +137,10 @@ private fun App(player: PlayerConnection, vm: LibraryViewModel = viewModel()) {
                 BackHandler { screen = Screen.HOME }
                 val tracks by vm.tracks.collectAsStateWithLifecycle()
                 SettingsScreen(tracks, onBack = { screen = Screen.HOME })
+            }
+            Screen.ABOUT -> {
+                BackHandler { screen = Screen.HOME }
+                AboutScreen(onBack = { screen = Screen.HOME })
             }
         }
     }
