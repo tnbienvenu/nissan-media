@@ -16,11 +16,24 @@ android {
         versionName = "1.0"
     }
 
+    // Clé de signature fixe : toutes les versions portent la même signature,
+    // donc chaque nouvel APK s'installe par-dessus le précédent (réglages et listes conservés).
+    signingConfigs {
+        create("perso") {
+            storeFile = file("nissan-media.keystore")
+            storePassword = "REDACTED"
+            keyAlias = "nissanmedia"
+            keyPassword = "REDACTED"
+        }
+    }
+
     buildTypes {
+        debug {
+            signingConfig = signingConfigs.getByName("perso")
+        }
         release {
             isMinifyEnabled = false
-            // Usage personnel : on signe la version release avec la clé de debug
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName("perso")
         }
     }
 
