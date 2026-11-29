@@ -26,6 +26,9 @@ import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.Movie
+import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material.icons.rounded.VideoLibrary
@@ -74,11 +77,20 @@ fun PlaylistsSection(
     var kind by rememberSaveable { mutableStateOf(PlaylistKind.AUDIO) }
     var openId by rememberSaveable { mutableStateOf<Long?>(null) }
     var creating by remember { mutableStateOf(false) }
+    var justCreated by remember { mutableStateOf<Long?>(null) }
+    var renamingList by remember { mutableStateOf<Playlist?>(null) }
+    var deletingList by remember { mutableStateOf<Playlist?>(null) }
 
     val open = playlists.find { it.id == openId }
     if (open != null) {
         BackHandler { openId = null }
-        PlaylistDetail(open, tracksById, videosById, player, onPlayVideos, onBack = { openId = null })
+        PlaylistEditor(
+            p = open, tracks = tracks, videos = videos,
+            tracksById = tracksById, videosById = videosById,
+            player = player, onPlayVideos = onPlayVideos,
+            startWithAdd = justCreated == open.id,
+            onBack = { openId = null; justCreated = null },
+        )
         return
     }
 
@@ -153,6 +165,17 @@ fun PlaylistsSection(
                         IconButton(onClick = { playPlaylist(p) }) {
                             Icon(Icons.Rounded.PlayArrow, "Lire", tint = MaterialTheme.colorScheme.primary)
                         }
+                        Box {
+                            var menu by remember { mutableStateOf(false) }
+                            IconButton(onClick = { menu = true }) {
+                                Icon(Icons.Rounded.MoreVert, "Options", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                                DropdownMenuItem(text = { Text("Ouvrir et modifier") }, onClick = { menu = false; openId = p.id })
+                                DropdownMenuItem(text = { Text("Renommer") }, onClick = { menu = false; renamingList = p })
+                                DropdownMenuItem(text = { Text("Supprimer la liste") }, onClick = { menu = false; deletingList = p })
+                            }
+                        }
                     }
                 }
             }
@@ -167,6 +190,17 @@ fun PlaylistsSection(
         )
     }
 
+    renamingList?.let { p ->
+        NameDialog("Renommer la liste", p.name, onDismiss = { renamingList = null }) { name ->
+            PlaylistRepository.rename(p.id, name)
+            renamingList = null
+        }
+    }
+    deletingList?.let { p ->
+        ConfirmDialog("Supprimer la liste « ${p.name} » ? Les fichiers ne seront pas effacés.",
+            onDismiss = { deletingList = null }) { PlaylistRepository.delete(p.id) }
+    }
+
     if (creating) {
         NameDialog(
             title = if (kind == PlaylistKind.AUDIO) "Nouvelle liste audio" else "Nouvelle liste vidéo",
@@ -175,127 +209,9 @@ fun PlaylistsSection(
             onConfirm = { name ->
                 val p = PlaylistRepository.create(name, kind)
                 creating = false
+                justCreated = p.id // ouvre directement le choix des titres
                 openId = p.id
             },
         )
-    }
-}
-
-@Composable
-private fun PlaylistDetail(
-    p: Playlist,
-    tracksById: Map<Long, Track>,
-    videosById: Map<Long, Video>,
-    player: PlayerConnection,
-    onPlayVideos: (List<Video>, Int) -> Unit,
-    onBack: () -> Unit,
-) {
-    var renaming by remember { mutableStateOf(false) }
-    var deleting by remember { mutableStateOf(false) }
-    val isAudio = p.kind == PlaylistKind.AUDIO
-
-    // Éléments toujours présents sur l'appareil (les fichiers supprimés sont ignorés à la lecture)
-    val audio = p.itemIds.mapNotNull { tracksById[it] }
-    val video = p.itemIds.mapNotNull { videosById[it] }
-
-    fun playFrom(itemIndex: Int, shuffled: Boolean = false) {
-        if (isAudio) {
-            val idx = p.itemIds.take(itemIndex).count { tracksById.containsKey(it) }
-            player.play(audio, idx, shuffled)
-        } else {
-            val idx = p.itemIds.take(itemIndex).count { videosById.containsKey(it) }
-            if (video.isNotEmpty()) onPlayVideos(video, idx.coerceAtMost(video.lastIndex))
-        }
-    }
-
-    Column(Modifier.fillMaxSize()) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Retour") }
-            Text(p.name.uppercase(), style = SectionTitle, color = MaterialTheme.colorScheme.secondary,
-                maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-            IconButton(onClick = { renaming = true }) { Icon(Icons.Rounded.Edit, "Renommer") }
-            IconButton(onClick = { deleting = true }) { Icon(Icons.Rounded.Delete, "Supprimer") }
-        }
-        Row(
-            Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Button(onClick = { playFrom(0) }, enabled = p.itemIds.isNotEmpty()) {
-                Icon(Icons.Rounded.PlayArrow, null); Spacer(Modifier.width(4.dp)); Text("LIRE")
-            }
-            if (isAudio) {
-                OutlinedButton(onClick = { playFrom(0, shuffled = true) }, enabled = p.itemIds.isNotEmpty()) {
-                    Icon(Icons.Rounded.Shuffle, null)
-                }
-            }
-            Text("${p.itemIds.size} éléments", style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-
-        if (p.itemIds.isEmpty()) {
-            Text(
-                if (isAudio) "Liste vide. Ajoute des titres depuis l'onglet Musique (menu ⋮)."
-                else "Liste vide. Ajoute des vidéos depuis l'onglet Vidéos (menu ⋮).",
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(24.dp),
-            )
-        }
-
-        LazyColumn(Modifier.fillMaxSize()) {
-            itemsIndexed(p.itemIds) { index, id ->
-                val t = tracksById[id]
-                val v = videosById[id]
-                val title = if (isAudio) t?.title else v?.title
-                val subtitle = if (isAudio) t?.let { "${it.artist}  ·  ${formatTime(it.durationMs)}" }
-                               else v?.let { "${formatTime(it.durationMs)}  ·  ${it.folder}" }
-                val uri = if (isAudio) t?.uri else v?.uri
-                Row(
-                    Modifier.fillMaxWidth()
-                        .clickable(enabled = title != null) { playFrom(index) }
-                        .padding(start = 16.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Artwork(
-                        uri, Modifier.size(width = if (isAudio) 48.dp else 80.dp, height = 48.dp),
-                        placeholder = if (isAudio) Icons.AutoMirrored.Rounded.QueueMusic else Icons.Rounded.Movie,
-                    )
-                    Spacer(Modifier.width(12.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(title ?: "Fichier introuvable", maxLines = 1, overflow = TextOverflow.Ellipsis,
-                            color = if (title == null) MaterialTheme.colorScheme.onSurfaceVariant
-                                    else MaterialTheme.colorScheme.onSurface)
-                        if (subtitle != null) {
-                            Text(subtitle, style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
-                        }
-                    }
-                    IconButton(onClick = { PlaylistRepository.move(p.id, index, index - 1) }, enabled = index > 0) {
-                        Icon(Icons.Rounded.KeyboardArrowUp, "Monter")
-                    }
-                    IconButton(onClick = { PlaylistRepository.move(p.id, index, index + 1) },
-                        enabled = index < p.itemIds.lastIndex) {
-                        Icon(Icons.Rounded.KeyboardArrowDown, "Descendre")
-                    }
-                    IconButton(onClick = { PlaylistRepository.removeAt(p.id, index) }) {
-                        Icon(Icons.Rounded.Close, "Retirer", tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                }
-            }
-        }
-    }
-
-    if (renaming) {
-        NameDialog("Renommer la liste", p.name, onDismiss = { renaming = false }) { name ->
-            PlaylistRepository.rename(p.id, name)
-            renaming = false
-        }
-    }
-    if (deleting) {
-        ConfirmDialog("Supprimer la liste « ${p.name} » ? Les fichiers ne seront pas effacés.",
-            onDismiss = { deleting = false }) {
-            PlaylistRepository.delete(p.id)
-            onBack()
-        }
     }
 }
