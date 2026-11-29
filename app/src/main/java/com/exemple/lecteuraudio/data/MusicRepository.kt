@@ -28,6 +28,8 @@ data class Track(
     val durationMs: Long,
     val folder: String,
     val trackNumber: Int,
+    /** Chemin du fichier (pour retrouver une image de pochette dans son dossier). */
+    val path: String = "",
 ) {
     fun toMediaItem(): MediaItem = MediaItem.Builder()
         .setMediaId(id.toString())
@@ -39,6 +41,8 @@ data class Track(
                 .setArtist(artist)
                 .setAlbumTitle(album)
                 .setExtras(bundleOf("albumId" to albumId))
+                // Pochette personnalisée : affichée aussi sur la notification et l'écran de verrouillage
+                .setArtworkUri(CoverStore.customFor(uri)?.let { Uri.fromFile(it) })
                 .build()
         )
         .build()
@@ -90,6 +94,7 @@ object MusicRepository {
                     durationMs = c.getLong(iDuration),
                     folder = c.getString(iData)?.let { File(it).parentFile?.name } ?: "Racine",
                     trackNumber = c.getInt(iTrack) % 1000,
+                    path = c.getString(iData) ?: "",
                 )
             }
         }
@@ -114,8 +119,9 @@ class LibraryViewModel(app: Application) : AndroidViewModel(app) {
         if (_loading.value) return
         viewModelScope.launch {
             _loading.value = true
-            _tracks.value = runCatching { MusicRepository.loadTracks(getApplication()) }
-                .getOrDefault(emptyList())
+            val list = runCatching { MusicRepository.loadTracks(getApplication()) }.getOrDefault(emptyList())
+            CoverStore.index(list)
+            _tracks.value = list
             _loading.value = false
         }
     }

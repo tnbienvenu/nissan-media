@@ -10,6 +10,14 @@ data class ReleaseNote(val version: String, val date: String, val notes: List<St
 object ReleaseNotes {
     val all = listOf(
         ReleaseNote(
+            "1.9", "29/11/2026", listOf(
+                "Pochette affichée en grand sur l'écran de lecture (le visualiseur s'active avec son bouton).",
+                "Recherche de pochette complète : image intégrée au fichier, miniature Android, puis image du dossier (cover.jpg, folder.jpg…).",
+                "Nouveau bouton Pochette : choisir une image de la galerie pour un titre, un album ou un dossier.",
+                "Pochette personnalisée aussi sur la notification et l'écran de verrouillage.",
+            )
+        ),
+        ReleaseNote(
             "1.8", "29/11/2026", listOf(
                 "Listes de lecture : bouton Ajouter, avec recherche et sélection multiple (tout sélectionner).",
                 "Listes de lecture : tri par titre, artiste, album, durée ou dossier ; inverser, mélanger.",

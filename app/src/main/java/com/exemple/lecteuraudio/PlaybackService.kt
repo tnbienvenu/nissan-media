@@ -38,6 +38,7 @@ class PlaybackService : MediaSessionService() {
         LoudnessSettings.init(this)
         LoudnessStore.init(this)
         LoudnessAnalyzer.init(this)
+        com.exemple.lecteuraudio.data.CoverStore.init(this)
 
         val renderersFactory = object : DefaultRenderersFactory(this) {
             override fun buildAudioSink(

@@ -62,11 +62,29 @@ import androidx.media3.common.Player
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.exemple.lecteuraudio.normalization.LoudnessStore
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.material.icons.rounded.Image
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.platform.LocalContext
+import com.exemple.lecteuraudio.data.CoverStore
+import com.exemple.lecteuraudio.data.Track
 
 @Composable
-fun NowPlayingScreen(player: PlayerConnection, onBack: () -> Unit, onOpenEqualizer: () -> Unit) {
+fun NowPlayingScreen(
+    player: PlayerConnection,
+    currentTrack: Track?,
+    onBack: () -> Unit,
+    onOpenEqualizer: () -> Unit,
+) {
     var showQueue by remember { mutableStateOf(false) }
-    var showSpectrum by rememberSaveable { mutableStateOf(true) }
+    // Pochette en grand par défaut ; le visualiseur s'active avec son bouton
+    var showSpectrum by rememberSaveable { mutableStateOf(false) }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val landscape = maxWidth > maxHeight
         Column(Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 8.dp)) {
@@ -83,6 +101,7 @@ fun NowPlayingScreen(player: PlayerConnection, onBack: () -> Unit, onOpenEqualiz
                         tint = if (showSpectrum) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
+                CoverMenu(currentTrack)
                 IconButton(onClick = { showQueue = true }) {
                     Icon(Icons.AutoMirrored.Rounded.QueueMusic, "File d'attente")
                 }
@@ -112,6 +131,54 @@ fun NowPlayingScreen(player: PlayerConnection, onBack: () -> Unit, onOpenEqualiz
     if (showQueue) QueueSheet(player) { showQueue = false }
 }
 
+/** Bouton « Pochette » : choisir une image dans la galerie pour ce titre, son album ou son dossier. */
+@Composable
+private fun CoverMenu(track: Track?) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var open by remember { mutableStateOf(false) }
+    var target by remember { mutableStateOf<Pair<CoverStore.Scope, String>?>(null) }
+    val version by CoverStore.version.collectAsStateWithLifecycle()
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        val t = target
+        if (uri != null && t != null) scope.launch {
+            val ok = CoverStore.save(context, uri, t.first, t.second)
+            Toast.makeText(context, if (ok) "Pochette enregistrée" else "Image illisible", Toast.LENGTH_SHORT).show()
+        }
+    }
+    fun pick(s: CoverStore.Scope) {
+        val t = track ?: return
+        target = s to CoverStore.keyFor(s, t)
+        open = false
+        picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+    }
+    Box {
+        IconButton(onClick = { open = true }, enabled = track != null) { Icon(Icons.Rounded.Image, "Pochette") }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            val t = track ?: return@DropdownMenu
+            Text("POCHETTE", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
+            DropdownMenuItem(text = { Text("Choisir pour ce titre") }, onClick = { pick(CoverStore.Scope.TRACK) })
+            if (t.album != "Album inconnu") {
+                DropdownMenuItem(text = { Text("Choisir pour l'album « ${t.album} »") }, onClick = { pick(CoverStore.Scope.ALBUM) })
+            }
+            DropdownMenuItem(text = { Text("Choisir pour le dossier « ${t.folder} »") }, onClick = { pick(CoverStore.Scope.FOLDER) })
+            val existing = CoverStore.Scope.entries.filter { CoverStore.has(it, CoverStore.keyFor(it, t)) && version >= 0 }
+            existing.forEach { s ->
+                val label = when (s) {
+                    CoverStore.Scope.TRACK -> "du titre"
+                    CoverStore.Scope.ALBUM -> "de l'album"
+                    CoverStore.Scope.FOLDER -> "du dossier"
+                }
+                DropdownMenuItem(text = { Text("Retirer la pochette $label") }, onClick = {
+                    open = false
+                    CoverStore.remove(s, CoverStore.keyFor(s, t))
+                })
+            }
+        }
+    }
+}
+
 @Composable
 private fun BigArtwork(player: PlayerConnection, showSpectrum: Boolean, modifier: Modifier) {
     val embedded = remember(player.metadata.artworkData) {
@@ -120,12 +187,14 @@ private fun BigArtwork(player: PlayerConnection, showSpectrum: Boolean, modifier
         }
     }
     val shape = RoundedCornerShape(20.dp)
+    val coverVersion by CoverStore.version.collectAsStateWithLifecycle()
+    val custom = remember(player.currentUri, coverVersion) { player.currentUri?.let { CoverStore.customFor(it) } }
     Box(
         modifier
             .clip(shape)
             .border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f), shape)
     ) {
-        if (embedded != null) {
+        if (embedded != null && custom == null) {
             Image(embedded, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
         } else {
             Artwork(player.currentUri, Modifier.fillMaxSize(), sizePx = 900, corner = 20.dp)

@@ -40,6 +40,7 @@ import com.exemple.lecteuraudio.ui.NowPlayingScreen
 import com.exemple.lecteuraudio.ui.PlayerConnection
 import com.exemple.lecteuraudio.ui.SettingsScreen
 import com.exemple.lecteuraudio.ui.AboutScreen
+import com.exemple.lecteuraudio.data.CoverStore
 import com.exemple.lecteuraudio.normalization.LoudnessAnalyzer
 import com.exemple.lecteuraudio.normalization.LoudnessSettings
 import com.exemple.lecteuraudio.normalization.LoudnessStore
@@ -62,6 +63,7 @@ class MainActivity : ComponentActivity() {
         LoudnessSettings.init(this)
         LoudnessStore.init(this)
         LoudnessAnalyzer.init(this)
+        CoverStore.init(this)
         setContent { LecteurTheme { App(player) } }
     }
 
@@ -127,7 +129,9 @@ private fun App(player: PlayerConnection, vm: LibraryViewModel = viewModel()) {
             )
             Screen.NOW_PLAYING -> {
                 BackHandler { screen = Screen.HOME }
-                NowPlayingScreen(player, onBack = { screen = Screen.HOME }, onOpenEqualizer = openEq)
+                val tracks by vm.tracks.collectAsStateWithLifecycle()
+                val current = tracks.find { it.id.toString() == player.currentMediaId }
+                NowPlayingScreen(player, current, onBack = { screen = Screen.HOME }, onOpenEqualizer = openEq)
             }
             Screen.EQUALIZER -> {
                 BackHandler { screen = beforeEq }
