@@ -19,7 +19,7 @@ Barre du bas : **MUSIQUE · VIDÉOS · LISTES**, avec le mini-lecteur au-dessus.
 
 | Écran | Fonctions |
 |---|---|
-| Musique | Titres (recherche), Albums, Artistes, Dossiers. Menu ⋮ : lire ensuite, ajouter à la file, ajouter à une liste |
+| Musique | Titres (recherche), Artistes, Dossiers. Menu ⋮ : lire ensuite, ajouter à la file, ajouter à une liste |
 | Vidéos | Grille de miniatures avec durée et résolution (720p, 1080p, 4K), filtre par dossier, menu ⋮ pour ajouter à une liste |
 | Listes | Listes **audio** et **vidéo** : créer, renommer, supprimer, réordonner (▲▼), retirer, lire, lecture aléatoire |
 | Lecture en cours | Pochette + **visualiseur de spectre**, codec et qualité, gros boutons, **file d'attente modifiable** (sauter, déplacer, retirer, enregistrer en liste) |
