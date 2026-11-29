@@ -22,7 +22,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
-import androidx.compose.material.icons.rounded.Album
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.MusicNote
@@ -65,14 +64,13 @@ import com.exemple.lecteuraudio.data.Track
 
 private enum class LibTab(val label: String, val icon: ImageVector) {
     TITRES("TITRES", Icons.Rounded.MusicNote),
-    ALBUMS("ALBUMS", Icons.Rounded.Album),
     ARTISTES("ARTISTES", Icons.Rounded.Person),
     DOSSIERS("DOSSIERS", Icons.Rounded.Folder),
 }
 
 data class TrackGroup(val title: String, val subtitle: String, val tracks: List<Track>)
 
-/** Section « Musique » : titres, albums, artistes, dossiers. */
+/** Section « Musique » : titres, artistes, dossiers. */
 @Composable
 fun MusicSection(
     vm: LibraryViewModel,
@@ -85,11 +83,6 @@ fun MusicSection(
     var openGroup by remember { mutableStateOf<TrackGroup?>(null) }
     BackHandler(enabled = openGroup != null) { openGroup = null }
 
-    val albums = remember(tracks) {
-        tracks.groupBy { it.albumId }.values.map { t ->
-            TrackGroup(t.first().album, "${t.first().artist}  ·  ${t.size} titres", t.sortedBy { it.trackNumber })
-        }.sortedBy { it.title.lowercase() }
-    }
     val artists = remember(tracks) {
         tracks.groupBy { it.artist }.map { (name, t) ->
             TrackGroup(name, "${t.map { it.albumId }.distinct().size} albums  ·  ${t.size} titres",
@@ -135,7 +128,6 @@ fun MusicSection(
                 }
                 when (tab) {
                     LibTab.TITRES -> AllTracks(tracks, player, addTracks)
-                    LibTab.ALBUMS -> GroupList(albums, player) { openGroup = it }
                     LibTab.ARTISTES -> GroupList(artists, player) { openGroup = it }
                     LibTab.DOSSIERS -> GroupList(folders, player) { openGroup = it }
                 }
@@ -250,7 +242,7 @@ private fun TrackRow(
 @Composable
 private fun GroupList(groups: List<TrackGroup>, player: PlayerConnection, onOpen: (TrackGroup) -> Unit) {
     LazyColumn(Modifier.fillMaxSize()) {
-        items(groups, key = { it.title + it.subtitle }) { g ->
+        items(groups) { g ->
             Row(
                 Modifier.fillMaxWidth().clickable { onOpen(g) }.padding(horizontal = 16.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
