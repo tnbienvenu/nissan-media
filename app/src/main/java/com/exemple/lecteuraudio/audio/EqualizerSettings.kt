@@ -22,6 +22,7 @@ object EqualizerSettings {
         val bassDb: Float = 0f,
         val trebleDb: Float = 0f,
         val presetName: String = "Plat",
+        val autoHeadroom: Boolean = true,
     )
 
     val PRESETS: Map<String, FloatArray> = linkedMapOf(
@@ -62,6 +63,7 @@ object EqualizerSettings {
             bassDb = p.getFloat("bass", 0f),
             trebleDb = p.getFloat("treble", 0f),
             presetName = p.getString("preset", "Plat") ?: "Plat",
+            autoHeadroom = p.getBoolean("autoHeadroom", true),
         )
         _state.value = s
         current = s
@@ -78,6 +80,7 @@ object EqualizerSettings {
             ?.putFloat("bass", s.bassDb)
             ?.putFloat("treble", s.trebleDb)
             ?.putString("preset", s.presetName)
+            ?.putBoolean("autoHeadroom", s.autoHeadroom)
             ?.apply()
     }
 
@@ -95,5 +98,5 @@ object EqualizerSettings {
         update { it.copy(bands = values.toList(), presetName = name) }
     }
 
-    fun reset() = update { State(enabled = it.enabled) }
+    fun reset() = update { State(enabled = it.enabled, autoHeadroom = it.autoHeadroom) }
 }

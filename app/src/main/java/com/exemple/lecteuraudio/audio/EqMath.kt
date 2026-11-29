@@ -74,6 +74,26 @@ object EqMath {
     private fun normalize(b0: Double, b1: Double, b2: Double, a0: Double, a1: Double, a2: Double) =
         doubleArrayOf(b0 / a0, b1 / a0, b2 / a0, a1 / a0, a2 / a0)
 
+    /** Gain maximal (dB) de l'ensemble des filtres, sur 20 Hz – 20 kHz. */
+    fun peakGainDb(filters: List<DoubleArray>, fs: Int): Double {
+        val fMax = kotlin.math.min(20_000.0, fs * 0.49)
+        var peak = -1e9
+        val n = 160
+        for (i in 0..n) {
+            val f = 20.0 * (fMax / 20.0).pow(i / n.toDouble())
+            var db = 0.0
+            for (c in filters) db += magnitudeDb(c, f, fs)
+            if (db > peak) peak = db
+        }
+        return peak
+    }
+
+    /** Baisse de gain appliquée par l'anti-saturation automatique (0 si inutile ou désactivée). */
+    fun headroomDb(s: EqualizerSettings.State, fs: Int): Double {
+        if (!s.enabled || !s.autoHeadroom) return 0.0
+        return kotlin.math.max(0.0, s.preampDb + peakGainDb(buildFilters(s, fs), fs))
+    }
+
     /** Réponse en dB d'un filtre à la fréquence f (pour la courbe affichée). */
     fun magnitudeDb(c: DoubleArray, f: Double, fs: Int): Double {
         val w = 2 * PI * f / fs
