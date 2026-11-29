@@ -10,11 +10,9 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.audio.AudioSink
-import androidx.media3.exoplayer.audio.DefaultAudioSink
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
-import com.exemple.lecteuraudio.audio.EqAudioProcessorChain
-import com.exemple.lecteuraudio.audio.EqualizerAudioProcessor
+import com.exemple.lecteuraudio.audio.EqAudioSink
 import com.exemple.lecteuraudio.audio.EqualizerSettings
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
@@ -37,9 +35,7 @@ class PlaybackService : MediaSessionService() {
                 context: Context,
                 enableFloatOutput: Boolean,
                 enableAudioTrackPlaybackParams: Boolean,
-            ): AudioSink = DefaultAudioSink.Builder(context)
-                .setAudioProcessorChain(EqAudioProcessorChain(EqualizerAudioProcessor()))
-                .build()
+            ): AudioSink = EqAudioSink(context)
         }.setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_PREFER)
 
         val audioAttributes = AudioAttributes.Builder()

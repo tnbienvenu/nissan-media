@@ -114,14 +114,27 @@ fun EqualizerScreen(onBack: () -> Unit) {
 
         Spacer(Modifier.height(8.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
-            OutlinedButton(onClick = { EqualizerSettings.reset() }) { Text("RÉINITIALISER") }
-            Spacer(Modifier.width(12.dp))
-            Text(
-                "Si le son sature, baisse le préampli.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            Column(Modifier.weight(1f)) {
+                Text("ANTI-SATURATION AUTO", style = MaterialTheme.typography.labelMedium)
+                val comp = EqMath.headroomDb(s, 48000)
+                Text(
+                    when {
+                        !s.autoHeadroom -> "Désactivé : baisse le préampli si le son sature."
+                        comp < 0.05 -> "Aucune compensation nécessaire."
+                        else -> "Volume abaissé de ${formatDb(-comp.toFloat())} dB pour éviter la distorsion."
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Switch(
+                checked = s.autoHeadroom,
+                enabled = s.enabled,
+                onCheckedChange = { v -> EqualizerSettings.update { it.copy(autoHeadroom = v) } },
             )
         }
+        Spacer(Modifier.height(12.dp))
+        OutlinedButton(onClick = { EqualizerSettings.reset() }) { Text("RÉINITIALISER") }
         Spacer(Modifier.height(24.dp))
     }
 }

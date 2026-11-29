@@ -5,35 +5,67 @@ import androidx.media3.common.audio.AudioProcessor
 import androidx.media3.common.audio.BaseAudioProcessor
 import androidx.media3.common.util.UnstableApi
 import java.nio.ByteBuffer
+import java.nio.ByteOrder
 import kotlin.math.abs
+import kotlin.math.exp
+import kotlin.math.max
+import kotlin.math.min
 import kotlin.math.pow
-import kotlin.math.tanh
 
 /**
- * Égaliseur logiciel inséré dans la chaîne audio de Media3.
- * - Indépendant du téléphone (pas d'android.media.audiofx).
- * - Calcul interne en double précision (64 bits).
- * - Sortie en flottant 32 bits : pas de requantification après l'égalisation.
- * - Limiteur doux pour éviter la saturation quand on pousse les gains.
+ * Moteur d'égalisation (musique et vidéo).
+ * - Entrée en pleine résolution : 16, 24, 32 bits ou flottant (aucune réduction préalable en 16 bits).
+ * - 10 bandes + basses + aigus, filtres biquad calculés en double précision (64 bits).
+ * - Anti-saturation automatique : le gain est abaissé du pic de la courbe, sans distorsion.
+ * - Limiteur de crête transparent (pas d'écrêtage « doux » qui colore le son).
+ * - Sortie en flottant 32 bits, sans requantification.
+ * - Suppression des silences d'encodage (lecture sans blanc entre les pistes).
  */
 @UnstableApi
 class EqualizerAudioProcessor : BaseAudioProcessor() {
+
+    companion object {
+        private const val CEILING = 0.977 // ≈ -0,2 dBFS
+
+        fun supports(encoding: Int) = encoding == C.ENCODING_PCM_16BIT ||
+            encoding == C.ENCODING_PCM_24BIT ||
+            encoding == C.ENCODING_PCM_32BIT ||
+            encoding == C.ENCODING_PCM_FLOAT
+    }
 
     private var appliedState: EqualizerSettings.State? = null
     private var appliedRate = 0
     private var appliedChannels = 0
 
     private var coefs = DoubleArray(0)   // nFilters * 5
-    private var z = DoubleArray(0)       // nFilters * canaux * 2 (état des filtres)
+    private var z = DoubleArray(0)       // nFilters * canaux * 2
     private var nFilters = 0
     private var gain = 1.0
     private var active = false
 
+    // Limiteur
+    private var limGain = 1.0
+    private var release = 0.0
+
+    // Lecture sans blanc
+    private var skipFrames = 0
+    private var trimEndFrames = 0
+    private var held = FloatArray(0)
+    private var heldCount = 0
+
+    private var work = FloatArray(0)
+    private var frame = DoubleArray(0)
+
+    /** Silences d'encodage à retirer en début et en fin de piste (en trames). */
+    fun setTrim(startFrames: Int, endFrames: Int) {
+        skipFrames = max(0, startFrames)
+        trimEndFrames = max(0, endFrames)
+        heldCount = 0
+    }
+
     override fun onConfigure(inputAudioFormat: AudioProcessor.AudioFormat): AudioProcessor.AudioFormat {
-        when (inputAudioFormat.encoding) {
-            C.ENCODING_PCM_16BIT, C.ENCODING_PCM_24BIT,
-            C.ENCODING_PCM_32BIT, C.ENCODING_PCM_FLOAT -> Unit
-            else -> throw AudioProcessor.UnhandledAudioFormatException(inputAudioFormat)
+        if (!supports(inputAudioFormat.encoding)) {
+            throw AudioProcessor.UnhandledAudioFormatException(inputAudioFormat)
         }
         return AudioProcessor.AudioFormat(
             inputAudioFormat.sampleRate, inputAudioFormat.channelCount, C.ENCODING_PCM_FLOAT
@@ -55,7 +87,10 @@ class EqualizerAudioProcessor : BaseAudioProcessor() {
         coefs = newCoefs
         nFilters = filters.size
         active = s.enabled
-        gain = if (s.enabled) 10.0.pow(s.preampDb / 20.0) else 1.0
+        val compensation = EqMath.headroomDb(s, sampleRate)
+        gain = if (s.enabled) 10.0.pow((s.preampDb - compensation) / 20.0) else 1.0
+        release = 1.0 - exp(-1.0 / (0.25 * sampleRate)) // retour en ~250 ms
+        if (!active) limGain = 1.0
 
         appliedState = s
         appliedRate = sampleRate
@@ -63,8 +98,7 @@ class EqualizerAudioProcessor : BaseAudioProcessor() {
     }
 
     override fun queueInput(inputBuffer: ByteBuffer) {
-        val remaining = inputBuffer.remaining()
-        if (remaining == 0) return
+        if (!inputBuffer.hasRemaining()) return
 
         val fmt = inputAudioFormat
         val ch = fmt.channelCount
@@ -74,20 +108,26 @@ class EqualizerAudioProcessor : BaseAudioProcessor() {
             C.ENCODING_PCM_24BIT -> 3
             else -> 4
         }
-        val frames = remaining / (bytesPerSample * ch)
-        prepare(fmt.sampleRate, ch)
+        // Le PCM Android est toujours little-endian
+        val b = inputBuffer.slice().order(ByteOrder.LITTLE_ENDIAN)
+        val frames = b.remaining() / (bytesPerSample * ch)
+        inputBuffer.position(inputBuffer.limit())
 
-        val out = replaceOutputBuffer(frames * ch * 4)
+        prepare(fmt.sampleRate, ch)
+        if (work.size < frames * ch) work = FloatArray(frames * ch)
+        if (frame.size < ch) frame = DoubleArray(ch)
+
         val c = coefs
         val st = z
         val n = nFilters
         val tap = SpectrumTap.enabled
         if (tap) SpectrumTap.sampleRate = fmt.sampleRate
 
+        var w = 0
         for (f in 0 until frames) {
-            var mono = 0.0
+            var peak = 0.0
             for (channel in 0 until ch) {
-                var x = readSample(inputBuffer, encoding) * gain
+                var x = readSample(b, encoding) * gain
                 if (active) {
                     for (i in 0 until n) {
                         val k = i * 5
@@ -99,15 +139,54 @@ class EqualizerAudioProcessor : BaseAudioProcessor() {
                         x = y
                     }
                 }
-                val sample = softClip(x)
-                mono += sample
-                out.putFloat(sample.toFloat())
+                frame[channel] = x
+                val a = abs(x)
+                if (a > peak) peak = a
+            }
+            if (active) {
+                // Attaque immédiate, relâchement progressif : aucune crête ne dépasse le plafond
+                val need = if (peak > CEILING) CEILING / peak else 1.0
+                limGain = min(need, limGain + (1.0 - limGain) * release)
+            }
+            if (skipFrames > 0) {
+                skipFrames--
+                continue
+            }
+            var mono = 0.0
+            for (channel in 0 until ch) {
+                val y = (frame[channel] * limGain).coerceIn(-1.0, 1.0)
+                mono += y
+                work[w++] = y.toFloat()
             }
             if (tap) SpectrumTap.put((mono / ch).toFloat())
         }
         if (tap) SpectrumTap.publish()
-        // Octets résiduels éventuels (ne devrait pas arriver)
-        inputBuffer.position(inputBuffer.limit())
+        emit(w, ch)
+    }
+
+    /** Écrit la sortie en retenant les dernières trames (silence d'encodage de fin de piste). */
+    private fun emit(produced: Int, ch: Int) {
+        val keep = trimEndFrames * ch
+        if (keep == 0) {
+            val out = replaceOutputBuffer(produced * 4)
+            out.asFloatBuffer().put(work, 0, produced)
+            out.position(produced * 4)
+            out.flip()
+            return
+        }
+        if (held.size < keep) held = held.copyOf(keep)
+        val total = heldCount + produced
+        val emitCount = max(0, total - keep)
+        val out = replaceOutputBuffer(emitCount * 4)
+        var e = 0
+        var i = 0
+        while (e < emitCount && i < heldCount) { out.putFloat(held[i++]); e++ }
+        var j = 0
+        while (e < emitCount) { out.putFloat(work[j++]); e++ }
+        val remainHeld = heldCount - i
+        System.arraycopy(held, i, held, 0, remainHeld)
+        System.arraycopy(work, j, held, remainHeld, produced - j)
+        heldCount = remainHeld + produced - j
         out.flip()
     }
 
@@ -123,16 +202,10 @@ class EqualizerAudioProcessor : BaseAudioProcessor() {
         else -> b.float.toDouble()
     }
 
-    /** Linéaire jusqu'à -0,9 dBFS environ, puis arrondi progressif vers 1.0. */
-    private fun softClip(x: Double): Double {
-        val a = abs(x)
-        if (a <= 0.9) return x
-        val y = 0.9 + 0.1 * tanh((a - 0.9) / 0.1)
-        return if (x < 0) -y else y
-    }
-
     override fun onFlush() {
         z.fill(0.0)
+        limGain = 1.0
+        heldCount = 0
     }
 
     override fun onReset() {
@@ -142,5 +215,9 @@ class EqualizerAudioProcessor : BaseAudioProcessor() {
         coefs = DoubleArray(0)
         z = DoubleArray(0)
         nFilters = 0
+        limGain = 1.0
+        skipFrames = 0
+        trimEndFrames = 0
+        heldCount = 0
     }
 }

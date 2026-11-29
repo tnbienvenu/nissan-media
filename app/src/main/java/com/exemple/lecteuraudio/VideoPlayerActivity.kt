@@ -1,42 +1,75 @@
 package com.exemple.lecteuraudio
 
+import android.content.ContentUris
 import android.content.Context
 import android.content.Intent
+import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
+import android.media.AudioManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
+import android.text.TextUtils
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
+import android.view.ViewGroup
 import android.view.WindowManager
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.activity.OnBackPressedCallback
 import androidx.annotation.OptIn
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.ComposeView
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.lifecycle.lifecycleScope
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.common.Timeline
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.audio.AudioSink
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
+import com.exemple.lecteuraudio.audio.EqAudioSink
+import com.exemple.lecteuraudio.audio.EqualizerSettings
+import com.exemple.lecteuraudio.data.Playlist
+import com.exemple.lecteuraudio.data.PlaylistRepository
 import com.exemple.lecteuraudio.data.Video
+import com.exemple.lecteuraudio.data.VideoRepository
+import com.exemple.lecteuraudio.ui.EqualizerScreen
+import com.exemple.lecteuraudio.ui.LecteurTheme
+import com.exemple.lecteuraudio.ui.VideoEntry
+import com.exemple.lecteuraudio.ui.VideoListPanel
+import com.exemple.lecteuraudio.video.GestureLayer
+import com.exemple.lecteuraudio.video.LevelIndicator
+import kotlinx.coroutines.launch
+import kotlin.math.min
+import kotlin.math.roundToInt
 
 /**
  * Lecteur vidéo plein écran.
+ * - Égaliseur et liste de lecture en panneau latéral, sans quitter la vidéo.
+ * - Glisser verticalement à gauche : luminosité ; à droite : volume.
+ * - Le son de la vidéo passe par le même égaliseur haute résolution que la musique.
+ *
  * Conteneurs : MP4, MKV, WebM, AVI, MOV, TS/M2TS, 3GP, FLV, MPEG-PS, OGG.
- * Vidéo : H.264, H.265/HEVC, VP8, VP9, AV1, MPEG-4, H.263 (selon les décodeurs du téléphone).
+ * Vidéo : H.264, H.265/HEVC, VP8, VP9, AV1, MPEG-4, H.263 (selon les décodeurs de l'appareil).
  * Audio : AAC, MP3, Opus, Vorbis, FLAC + AC3, E-AC3, DTS, TrueHD via FFmpeg.
  * Sous-titres intégrés : SRT, ASS/SSA, WebVTT, PGS, DVB.
  */
@@ -55,19 +88,45 @@ class VideoPlayerActivity : ComponentActivity() {
                 .putExtra(EXTRA_START, startIndex)
     }
 
+    private enum class Panel { NONE, EQUALIZER, LIST }
+
     private var player: ExoPlayer? = null
     private lateinit var playerView: PlayerView
+    private lateinit var gestureLayer: GestureLayer
     private lateinit var titleView: TextView
     private lateinit var resizeButton: TextView
     private lateinit var topBar: View
+    private lateinit var scrim: View
+    private lateinit var panelView: ComposeView
+    private lateinit var brightnessIndicator: LevelIndicator
+    private lateinit var volumeIndicator: LevelIndicator
+    private lateinit var audio: AudioManager
+
+    // État lu par les panneaux Compose
+    private var panel by mutableStateOf(Panel.NONE)
+    private var queue by mutableStateOf<List<VideoEntry>>(emptyList())
+    private var currentIndex by mutableIntStateOf(0)
 
     private var savedIndex = -1
     private var savedPosition = C.TIME_UNSET
     private var resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
+    private var brightness = -1f
+    private var volumeLevel = -1f
+    private var lastMediaId: String? = null
+
+    private val backCallback = object : OnBackPressedCallback(false) {
+        override fun handleOnBackPressed() {
+            closePanel()
+        }
+    }
 
     @OptIn(UnstableApi::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        EqualizerSettings.init(this)
+        PlaylistRepository.init(this)
+        audio = getSystemService(AUDIO_SERVICE) as AudioManager
+
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         if (Build.VERSION.SDK_INT >= 28) {
             window.attributes.layoutInDisplayCutoutMode =
@@ -75,6 +134,8 @@ class VideoPlayerActivity : ComponentActivity() {
         }
         savedIndex = savedInstanceState?.getInt("index", -1) ?: -1
         savedPosition = savedInstanceState?.getLong("position", C.TIME_UNSET) ?: C.TIME_UNSET
+        brightness = savedInstanceState?.getFloat("brightness", -1f) ?: -1f
+        if (brightness >= 0f) window.attributes = window.attributes.also { it.screenBrightness = brightness }
 
         playerView = PlayerView(this).apply {
             setBackgroundColor(Color.BLACK)
@@ -87,46 +148,78 @@ class VideoPlayerActivity : ComponentActivity() {
             keepScreenOn = true
             resizeMode = this@VideoPlayerActivity.resizeMode
         }
+        gestureLayer = GestureLayer(
+            this,
+            onBrightness = ::adjustBrightness,
+            onVolume = ::adjustVolume,
+            onEnd = ::endGesture,
+        ).apply { addView(playerView, FrameLayout.LayoutParams(-1, -1)) }
 
         titleView = TextView(this).apply {
             setTextColor(Color.WHITE)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
             maxLines = 1
-            ellipsize = android.text.TextUtils.TruncateAt.END
+            ellipsize = TextUtils.TruncateAt.END
             letterSpacing = 0.05f
         }
-        resizeButton = TextView(this).apply {
-            text = "ADAPTER"
-            setTextColor(0xFF2F8CFF.toInt())
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
-            letterSpacing = 0.2f
-            setPadding(dp(14), dp(8), dp(14), dp(8))
-            background = GradientDrawable().apply {
-                cornerRadius = dp(20).toFloat()
-                setStroke(dp(1), 0xFF2F8CFF.toInt())
-            }
-            setOnClickListener { cycleResizeMode() }
-        }
+        resizeButton = pill("ADAPTER") { cycleResizeMode() }
         topBar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(20), dp(16), dp(20), dp(16))
+            setPadding(dp(20), dp(14), dp(16), dp(14))
             setBackgroundColor(0x99000000.toInt())
-            addView(titleView, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-            addView(resizeButton)
+            addView(titleView, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            addView(pill("LISTE") { openPanel(Panel.LIST) }, pillParams())
+            addView(pill("ÉGALISEUR") { openPanel(Panel.EQUALIZER) }, pillParams())
+            addView(resizeButton, pillParams())
         }
-
-        // Le titre et le bouton de cadrage apparaissent en même temps que les commandes
+        // Le titre et les boutons apparaissent en même temps que les commandes du lecteur
         playerView.setControllerVisibilityListener(PlayerView.ControllerVisibilityListener { visibility ->
-            topBar.visibility = visibility
+            topBar.visibility = if (panel == Panel.NONE) visibility else View.GONE
         })
+
+        brightnessIndicator = LevelIndicator(this, "LUMIÈRE")
+        volumeIndicator = LevelIndicator(this, "VOLUME")
+
+        scrim = View(this).apply {
+            setBackgroundColor(0x66000000)
+            visibility = View.GONE
+            setOnClickListener { closePanel() }
+        }
+        panelView = ComposeView(this).apply {
+            setBackgroundColor(0xF20D1117.toInt())
+            visibility = View.GONE
+            isClickable = true // les appuis dans le panneau ne traversent pas
+            setContent {
+                LecteurTheme {
+                    when (panel) {
+                        Panel.EQUALIZER -> EqualizerScreen(onBack = { closePanel() })
+                        Panel.LIST -> VideoListPanel(
+                            queue = queue,
+                            currentIndex = currentIndex,
+                            onSelect = ::jumpTo,
+                            onOpenPlaylist = ::openPlaylist,
+                            onClose = { closePanel() },
+                        )
+                        Panel.NONE -> Unit
+                    }
+                }
+            }
+        }
 
         val root = FrameLayout(this).apply {
             setBackgroundColor(Color.BLACK)
-            addView(playerView, FrameLayout.LayoutParams(-1, -1))
+            addView(gestureLayer, FrameLayout.LayoutParams(-1, -1))
+            addView(brightnessIndicator, FrameLayout.LayoutParams(dp(64), dp(220), Gravity.START or Gravity.CENTER_VERTICAL)
+                .apply { leftMargin = dp(40) })
+            addView(volumeIndicator, FrameLayout.LayoutParams(dp(64), dp(220), Gravity.END or Gravity.CENTER_VERTICAL)
+                .apply { rightMargin = dp(40) })
             addView(topBar, FrameLayout.LayoutParams(-1, -2, Gravity.TOP))
+            addView(scrim, FrameLayout.LayoutParams(-1, -1))
+            addView(panelView, FrameLayout.LayoutParams(panelWidth(), -1, Gravity.END))
         }
         setContentView(root)
+        onBackPressedDispatcher.addCallback(this, backCallback)
         hideSystemBars()
     }
 
@@ -158,7 +251,17 @@ class VideoPlayerActivity : ComponentActivity() {
         super.onSaveInstanceState(outState)
         outState.putInt("index", savedIndex)
         outState.putLong("position", savedPosition)
+        outState.putFloat("brightness", brightness)
     }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        if (panel != Panel.NONE) {
+            panelView.layoutParams = panelView.layoutParams.also { it.width = panelWidth() }
+        }
+    }
+
+    // ---------- Lecteur ----------
 
     @OptIn(UnstableApi::class)
     private fun initializePlayer() {
@@ -166,7 +269,14 @@ class VideoPlayerActivity : ComponentActivity() {
         val items = buildItems()
         if (items.isEmpty()) { finish(); return }
 
-        val renderersFactory = DefaultRenderersFactory(this)
+        // Même sortie audio que la musique : égaliseur + chaîne haute résolution
+        val renderersFactory = object : DefaultRenderersFactory(this) {
+            override fun buildAudioSink(
+                context: Context,
+                enableFloatOutput: Boolean,
+                enableAudioTrackPlaybackParams: Boolean,
+            ): AudioSink = EqAudioSink(context)
+        }
             .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_PREFER)
             .setEnableDecoderFallback(true) // essaie un autre décodeur si le premier échoue
 
@@ -188,6 +298,17 @@ class VideoPlayerActivity : ComponentActivity() {
                 titleView.text = mediaMetadata.title ?: ""
             }
 
+            override fun onTimelineChanged(timeline: Timeline, reason: Int) = refreshQueue(p)
+
+            override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+                // Vidéo précédente regardée jusqu'au bout : on oublie sa position
+                if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO) {
+                    lastMediaId?.let { prefs().edit().remove(it).apply() }
+                }
+                lastMediaId = mediaItem?.mediaId
+                refreshQueue(p)
+            }
+
             override fun onPlayerError(error: PlaybackException) {
                 val name = p.currentMediaItem?.mediaMetadata?.title ?: "Cette vidéo"
                 Toast.makeText(
@@ -207,7 +328,7 @@ class VideoPlayerActivity : ComponentActivity() {
             }
         })
 
-        val startIndex = if (savedIndex >= 0) savedIndex
+        val startIndex = if (savedIndex >= 0) savedIndex.coerceIn(0, items.lastIndex)
             else intent.getIntExtra(EXTRA_START, 0).coerceIn(0, items.lastIndex)
         val startPosition = if (savedPosition != C.TIME_UNSET) savedPosition
             else resumePosition(items[startIndex])
@@ -217,6 +338,8 @@ class VideoPlayerActivity : ComponentActivity() {
         p.prepare()
         p.play()
         player = p
+        lastMediaId = items[startIndex].mediaId
+        refreshQueue(p)
     }
 
     private fun buildItems(): List<MediaItem> {
@@ -246,6 +369,130 @@ class VideoPlayerActivity : ComponentActivity() {
         player = null
     }
 
+    private fun refreshQueue(p: Player) {
+        queue = (0 until p.mediaItemCount).map { i ->
+            val m = p.getMediaItemAt(i)
+            val uri = m.localConfiguration?.uri
+            VideoEntry(
+                uri = uri,
+                title = m.mediaMetadata.title?.toString() ?: "Vidéo",
+                mediaStoreId = uri?.takeIf { it.authority == "media" }
+                    ?.let { runCatching { ContentUris.parseId(it) }.getOrNull() }
+                    ?.takeIf { it >= 0 },
+            )
+        }
+        currentIndex = p.currentMediaItemIndex
+    }
+
+    /** Passe à une autre vidéo de la liste en cours, en reprenant où elle s'était arrêtée. */
+    private fun jumpTo(index: Int) {
+        val p = player ?: return
+        if (index !in 0 until p.mediaItemCount) return
+        rememberPosition(p)
+        val pos = storedPosition(p.getMediaItemAt(index))
+        if (pos == C.TIME_UNSET) p.seekToDefaultPosition(index) else p.seekTo(index, pos)
+        p.play()
+    }
+
+    /** Remplace la liste en cours par une liste de lecture vidéo enregistrée. */
+    private fun openPlaylist(playlist: Playlist) {
+        lifecycleScope.launch {
+            val all = runCatching { VideoRepository.loadVideos(this@VideoPlayerActivity) }.getOrDefault(emptyList())
+            val byId = all.associateBy { it.id }
+            val videos = playlist.itemIds.mapNotNull { byId[it] }
+            if (videos.isEmpty()) {
+                toast("La liste « ${playlist.name} » est vide")
+                return@launch
+            }
+            val p = player ?: return@launch
+            rememberPosition(p)
+            val items = videos.map { item(it.uri, it.title) }
+            p.setMediaItems(items, 0, storedPosition(items[0]))
+            p.prepare()
+            p.play()
+            // Pour retrouver cette liste si l'écran est recréé
+            intent = intent(this@VideoPlayerActivity, videos, 0)
+            savedIndex = -1
+            savedPosition = C.TIME_UNSET
+            lastMediaId = items[0].mediaId
+            refreshQueue(p)
+            toast("Lecture de « ${playlist.name} »")
+        }
+    }
+
+    // ---------- Panneaux (égaliseur, liste) ----------
+
+    private fun panelWidth(): Int =
+        min(dp(440), (resources.displayMetrics.widthPixels * 0.92f).toInt())
+
+    private fun openPanel(target: Panel) {
+        panel = target
+        playerView.hideController()
+        topBar.visibility = View.GONE
+        val w = panelWidth()
+        panelView.layoutParams = panelView.layoutParams.also { it.width = w }
+        scrim.visibility = View.VISIBLE
+        panelView.visibility = View.VISIBLE
+        panelView.translationX = w.toFloat()
+        panelView.animate().translationX(0f).setDuration(200).start()
+        gestureLayer.gesturesEnabled = false
+        backCallback.isEnabled = true
+    }
+
+    private fun closePanel() {
+        if (panel == Panel.NONE) return
+        scrim.visibility = View.GONE
+        gestureLayer.gesturesEnabled = true
+        backCallback.isEnabled = false
+        panelView.animate().translationX(panelView.width.toFloat()).setDuration(180).withEndAction {
+            panelView.visibility = View.GONE
+            panel = Panel.NONE
+        }.start()
+        hideSystemBars()
+    }
+
+    // ---------- Gestes : luminosité et volume ----------
+
+    private fun adjustBrightness(delta: Float) {
+        if (brightness < 0f) brightness = currentBrightness()
+        brightness = (brightness + delta).coerceIn(0.01f, 1f)
+        window.attributes = window.attributes.also { it.screenBrightness = brightness }
+        brightnessIndicator.show(brightness)
+    }
+
+    private fun currentBrightness(): Float {
+        val w = window.attributes.screenBrightness
+        if (w >= 0f) return w
+        return runCatching {
+            Settings.System.getInt(contentResolver, Settings.System.SCREEN_BRIGHTNESS) / 255f
+        }.getOrDefault(0.5f).coerceIn(0.01f, 1f)
+    }
+
+    private fun adjustVolume(delta: Float) {
+        val p = player
+        if (audio.isVolumeFixed) {
+            // Appareil à volume fixe (certains autoradios) : on règle le volume du lecteur
+            val v = ((p?.volume ?: 1f) + delta).coerceIn(0f, 1f)
+            p?.volume = v
+            volumeIndicator.show(v)
+            return
+        }
+        val max = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
+        if (volumeLevel < 0f) volumeLevel = audio.getStreamVolume(AudioManager.STREAM_MUSIC).toFloat()
+        volumeLevel = (volumeLevel + delta * max).coerceIn(0f, max.toFloat())
+        val idx = volumeLevel.roundToInt()
+        if (idx != audio.getStreamVolume(AudioManager.STREAM_MUSIC)) {
+            runCatching { audio.setStreamVolume(AudioManager.STREAM_MUSIC, idx, 0) }
+        }
+        volumeIndicator.show(idx / max.toFloat())
+    }
+
+    private fun endGesture() {
+        volumeLevel = -1f // se recale sur les boutons de volume physiques au prochain geste
+        brightnessIndicator.hideSoon()
+        volumeIndicator.hideSoon()
+    }
+
     // ---------- Reprise de lecture là où on s'était arrêté ----------
 
     private fun prefs() = getSharedPreferences(PREFS, MODE_PRIVATE)
@@ -262,10 +509,15 @@ class VideoPlayerActivity : ComponentActivity() {
         item?.mediaId?.let { prefs().edit().remove(it).apply() }
     }
 
-    private fun resumePosition(item: MediaItem): Long {
+    private fun storedPosition(item: MediaItem): Long {
         val pos = prefs().getLong(item.mediaId, -1L)
-        if (pos > 0) Toast.makeText(this, "Reprise de la lecture", Toast.LENGTH_SHORT).show()
         return if (pos > 0) pos else C.TIME_UNSET
+    }
+
+    private fun resumePosition(item: MediaItem): Long {
+        val pos = storedPosition(item)
+        if (pos != C.TIME_UNSET) toast("Reprise de la lecture")
+        return pos
     }
 
     // ---------- Affichage ----------
@@ -285,6 +537,24 @@ class VideoPlayerActivity : ComponentActivity() {
         }
     }
 
+    private fun pill(label: String, onClick: () -> Unit) = TextView(this).apply {
+        text = label
+        setTextColor(0xFF2F8CFF.toInt())
+        setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+        letterSpacing = 0.15f
+        setPadding(dp(12), dp(8), dp(12), dp(8))
+        background = GradientDrawable().apply {
+            cornerRadius = dp(20).toFloat()
+            setStroke(dp(1), 0xFF2F8CFF.toInt())
+            setColor(0x33000000)
+        }
+        setOnClickListener { onClick() }
+    }
+
+    private fun pillParams() = LinearLayout.LayoutParams(
+        ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+    ).apply { marginStart = dp(8) }
+
     private fun hideSystemBars() {
         WindowCompat.setDecorFitsSystemWindows(window, false)
         WindowInsetsControllerCompat(window, window.decorView).apply {
@@ -292,6 +562,8 @@ class VideoPlayerActivity : ComponentActivity() {
             systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
         }
     }
+
+    private fun toast(text: String) = Toast.makeText(this, text, Toast.LENGTH_SHORT).show()
 
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
 }
