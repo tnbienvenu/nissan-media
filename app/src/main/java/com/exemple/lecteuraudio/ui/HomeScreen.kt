@@ -13,6 +13,10 @@ import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.Equalizer
 import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material.icons.rounded.VideoLibrary
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -52,6 +56,7 @@ fun HomeScreen(
     onOpenPlayer: () -> Unit,
     onOpenEqualizer: () -> Unit,
     onOpenSettings: () -> Unit,
+    onOpenAbout: () -> Unit,
 ) {
     val context = LocalContext.current
     var section by rememberSaveable { mutableStateOf(Section.MUSIQUE) }
@@ -72,8 +77,23 @@ fun HomeScreen(
             IconButton(onClick = onOpenEqualizer) {
                 Icon(Icons.Rounded.Equalizer, "Égaliseur", tint = MaterialTheme.colorScheme.primary)
             }
-            IconButton(onClick = onOpenSettings) {
-                Icon(Icons.Rounded.Settings, "Paramètres", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            Box {
+                var menu by remember { mutableStateOf(false) }
+                IconButton(onClick = { menu = true }) {
+                    Icon(Icons.Rounded.MoreVert, "Menu", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                    DropdownMenuItem(
+                        text = { Text("Paramètres") },
+                        leadingIcon = { Icon(Icons.Rounded.Settings, null) },
+                        onClick = { menu = false; onOpenSettings() },
+                    )
+                    DropdownMenuItem(
+                        text = { Text("À propos") },
+                        leadingIcon = { Icon(Icons.Rounded.Info, null) },
+                        onClick = { menu = false; onOpenAbout() },
+                    )
+                }
             }
         }
         AccentLine(Modifier.padding(horizontal = 16.dp))

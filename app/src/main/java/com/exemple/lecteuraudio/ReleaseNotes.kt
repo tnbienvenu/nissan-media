@@ -1,0 +1,62 @@
+package com.exemple.lecteuraudio
+
+/** Une version publiée de l'application. */
+data class ReleaseNote(val version: String, val date: String, val notes: List<String>)
+
+/**
+ * Historique des versions, de la plus récente à la plus ancienne.
+ * À compléter à chaque nouvelle version.
+ */
+object ReleaseNotes {
+    val all = listOf(
+        ReleaseNote(
+            "1.7", "29/11/2026", listOf(
+                "Nouveau menu ⋮ en haut de l'écran d'accueil : Paramètres et À propos.",
+                "Écran À propos : numéro de version, date de compilation et notes de version.",
+                "Numéro de version attribué automatiquement à chaque compilation.",
+            )
+        ),
+        ReleaseNote(
+            "1.6", "29/11/2026", listOf(
+                "Signature fixe : chaque nouvelle version s'installe par-dessus la précédente, " +
+                    "sans perdre les listes de lecture ni les réglages.",
+            )
+        ),
+        ReleaseNote(
+            "1.5", "29/11/2026", listOf(
+                "Normalisation automatique du volume selon la norme ITU-R BS.1770 : " +
+                    "même niveau sonore perçu pour tous les titres.",
+                "Niveau cible réglable (−14 LUFS par défaut), modes par chanson et par album.",
+                "Prise en charge des tags ReplayGain et R128 ; analyse automatique des autres fichiers, hors connexion.",
+                "Mesures conservées en cache ; fichiers d'origine jamais modifiés.",
+                "Limiteur True Peak à −1 dBTP contre la saturation ; dynamique préservée.",
+                "Nouvel écran Paramètres ; état de la normalisation affiché pendant la lecture.",
+            )
+        ),
+        ReleaseNote(
+            "1.4", "29/11/2026", listOf(
+                "Lecteur vidéo : égaliseur et liste de lecture en panneau latéral, sans quitter la vidéo.",
+                "Lecteur vidéo : luminosité (glisser à gauche) et volume (glisser à droite).",
+                "Son en haute résolution, jusqu'au 24 bits, pour la musique et les vidéos.",
+                "Anti-saturation automatique de l'égaliseur.",
+            )
+        ),
+        ReleaseNote(
+            "1.3", "29/11/2026", listOf(
+                "Suppression de l'onglet Albums, qui faisait planter le lecteur.",
+            )
+        ),
+        ReleaseNote(
+            "1.2", "27/11/2026", listOf(
+                "Lecteur vidéo plein écran (MP4, MKV, AVI, MOV…), sous-titres, reprise de lecture.",
+                "Listes de lecture audio et vidéo.",
+                "Visualiseur de spectre et file d'attente modifiable.",
+            )
+        ),
+        ReleaseNote(
+            "1.0", "27/11/2026", listOf(
+                "Première version : bibliothèque musicale, lecteur, égaliseur 10 bandes, décodage FFmpeg.",
+            )
+        ),
+    )
+}

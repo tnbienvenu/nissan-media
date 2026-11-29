@@ -27,7 +27,7 @@ jobs:
           gradle-version: "8.9"
 
       - name: Tests (sonie BS.1770, saturation, performances)
-        run: gradle testDebugUnitTest --stacktrace
+        run: gradle testDebugUnitTest -PbuildNumber=${{ github.run_number }} --stacktrace
 
       - name: Rapport de tests
         if: always()
@@ -56,7 +56,7 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Compilation
-        run: gradle assembleDebug --stacktrace
+        run: gradle assembleDebug -PbuildNumber=${{ github.run_number }} --stacktrace
 
       - name: Renommer l'APK
         run: cp app/build/outputs/apk/debug/app-debug.apk NissanMedia-v${{ github.run_number }}.apk
