@@ -44,11 +44,16 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.audio.AudioSink
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import com.exemple.lecteuraudio.audio.EqAudioSink
 import com.exemple.lecteuraudio.audio.EqualizerSettings
 import com.exemple.lecteuraudio.data.Playlist
+import com.exemple.lecteuraudio.normalization.LoudnessAnalyzer
+import com.exemple.lecteuraudio.normalization.LoudnessSettings
+import com.exemple.lecteuraudio.normalization.LoudnessStore
+import com.exemple.lecteuraudio.normalization.TaggingExtractorsFactory
 import com.exemple.lecteuraudio.data.PlaylistRepository
 import com.exemple.lecteuraudio.data.Video
 import com.exemple.lecteuraudio.data.VideoRepository
@@ -125,6 +130,9 @@ class VideoPlayerActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         EqualizerSettings.init(this)
         PlaylistRepository.init(this)
+        LoudnessSettings.init(this)
+        LoudnessStore.init(this)
+        LoudnessAnalyzer.init(this)
         audio = getSystemService(AUDIO_SERVICE) as AudioManager
 
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -275,7 +283,7 @@ class VideoPlayerActivity : ComponentActivity() {
                 context: Context,
                 enableFloatOutput: Boolean,
                 enableAudioTrackPlaybackParams: Boolean,
-            ): AudioSink = EqAudioSink(context)
+            ): AudioSink = EqAudioSink(context, isVideo = true)
         }
             .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_PREFER)
             .setEnableDecoderFallback(true) // essaie un autre décodeur si le premier échoue
@@ -291,6 +299,7 @@ class VideoPlayerActivity : ComponentActivity() {
             .setHandleAudioBecomingNoisy(true)
             .setSeekBackIncrementMs(10_000)
             .setSeekForwardIncrementMs(10_000)
+            .setMediaSourceFactory(DefaultMediaSourceFactory(this, TaggingExtractorsFactory()))
             .build()
 
         p.addListener(object : Player.Listener {

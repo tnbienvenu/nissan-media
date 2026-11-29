@@ -53,6 +53,28 @@ formats, le projet NISSAN VIDEO (basé sur VLC) reste la bonne solution.
 - Visualiseur : FFT de 2048 points sur le son après égaliseur — **aucune permission micro**.
 - Limite : les fichiers 24 bits sont ramenés en 16 bits avant l'égaliseur (fonctionnement de Media3).
 
+## Normalisation du volume (sonie)
+Même niveau sonore perçu pour tous les titres, sans réglage manuel. Paramètres : icône ⚙ en haut
+de l'écran d'accueil ; interrupteur rapide aussi dans l'égaliseur (y compris depuis le lecteur vidéo).
+
+| Élément | Détail |
+|---|---|
+| Mesure | ITU-R BS.1770-4 : pondération K, blocs de 400 ms, seuils −70 LUFS et −10 LU |
+| Cible | −14 LUFS par défaut, réglable de −23 à −8 LUFS |
+| Modes | Par chanson / par album (gating sur l'ensemble des blocs de l'album) |
+| Tags | ReplayGain (MP3, FLAC, Ogg, M4A) et R128 (Opus) utilisés s'ils existent |
+| Analyse | Automatique, hors connexion, juste avant l'écoute ; analyse de toute la bibliothèque à la demande |
+| Cache | Base SQLite privée (~1,5 Ko par titre) ; ré-analyse si le fichier change |
+| Saturation | Limiteur True Peak à anticipation (1,8 ms), plafond −1 dBTP |
+| Dynamique | « Préserver la dynamique » : un titre doux n'est remonté que tant que ses crêtes restent sous le plafond |
+| Fichiers | Jamais modifiés : le gain est appliqué pendant la lecture |
+
+Tests automatiques (exécutés à chaque compilation, résumé dans l'onglet *Actions* de GitHub) :
+conformité EBU Tech 3341, True Peak, tags, calcul du gain, saturation, transparence, vitesse, mémoire.
+
+Limite : l'analyse décode avec les décodeurs du téléphone (MediaCodec). Les formats que seul FFmpeg
+sait lire (APE, WMA, AC3/DTS de certaines vidéos) sont joués au volume d'origine, sauf s'ils ont des tags ReplayGain.
+
 ## Personnalisation
 Couleurs dans `ui/Theme.kt` (objet `Palette`). Listes de lecture enregistrées dans la mémoire
 privée de l'application (`listes_de_lecture.json`).

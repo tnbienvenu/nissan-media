@@ -6,14 +6,20 @@ import androidx.annotation.OptIn
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
+import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.audio.AudioSink
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 import com.exemple.lecteuraudio.audio.EqAudioSink
 import com.exemple.lecteuraudio.audio.EqualizerSettings
+import com.exemple.lecteuraudio.normalization.LoudnessAnalyzer
+import com.exemple.lecteuraudio.normalization.LoudnessSettings
+import com.exemple.lecteuraudio.normalization.LoudnessStore
+import com.exemple.lecteuraudio.normalization.TaggingExtractorsFactory
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 
@@ -29,6 +35,9 @@ class PlaybackService : MediaSessionService() {
     override fun onCreate() {
         super.onCreate()
         EqualizerSettings.init(this)
+        LoudnessSettings.init(this)
+        LoudnessStore.init(this)
+        LoudnessAnalyzer.init(this)
 
         val renderersFactory = object : DefaultRenderersFactory(this) {
             override fun buildAudioSink(
@@ -47,7 +56,18 @@ class PlaybackService : MediaSessionService() {
             .setAudioAttributes(audioAttributes, true)
             .setHandleAudioBecomingNoisy(true)
             .setWakeMode(C.WAKE_MODE_LOCAL)
+            // Extracteurs marquant chaque piste, pour appliquer le bon gain de normalisation
+            .setMediaSourceFactory(DefaultMediaSourceFactory(this, TaggingExtractorsFactory()))
             .build()
+
+        // Analyse anticipée : la piste en cours et la suivante sont mesurées avant d'être jouées
+        player.addListener(object : Player.Listener {
+            override fun onEvents(player: Player, events: Player.Events) {
+                if (events.containsAny(Player.EVENT_MEDIA_ITEM_TRANSITION, Player.EVENT_TIMELINE_CHANGED)) {
+                    preAnalyze(player)
+                }
+            }
+        })
 
         mediaSession = MediaSession.Builder(this, player)
             .setCallback(object : MediaSession.Callback {
@@ -65,6 +85,16 @@ class PlaybackService : MediaSessionService() {
                 }
             })
             .build()
+    }
+
+    private fun preAnalyze(p: Player) {
+        if (p.mediaItemCount == 0) return
+        fun keyAt(i: Int): String? = p.getMediaItemAt(i).let {
+            (it.localConfiguration?.uri ?: it.requestMetadata.mediaUri)?.toString()
+        }
+        keyAt(p.currentMediaItemIndex)?.let { LoudnessAnalyzer.request(it, urgentRequest = true) }
+        val next = p.nextMediaItemIndex
+        if (next != C.INDEX_UNSET) keyAt(next)?.let { LoudnessAnalyzer.request(it) }
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = mediaSession

@@ -12,6 +12,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.Equalizer
 import androidx.compose.material.icons.rounded.LibraryMusic
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.VideoLibrary
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -50,6 +51,7 @@ fun HomeScreen(
     onRequestPermission: () -> Unit,
     onOpenPlayer: () -> Unit,
     onOpenEqualizer: () -> Unit,
+    onOpenSettings: () -> Unit,
 ) {
     val context = LocalContext.current
     var section by rememberSaveable { mutableStateOf(Section.MUSIQUE) }
@@ -69,6 +71,9 @@ fun HomeScreen(
                 modifier = Modifier.weight(1f))
             IconButton(onClick = onOpenEqualizer) {
                 Icon(Icons.Rounded.Equalizer, "Égaliseur", tint = MaterialTheme.colorScheme.primary)
+            }
+            IconButton(onClick = onOpenSettings) {
+                Icon(Icons.Rounded.Settings, "Paramètres", tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
         AccentLine(Modifier.padding(horizontal = 16.dp))
