@@ -41,6 +41,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.exemple.lecteuraudio.audio.EqMath
 import com.exemple.lecteuraudio.audio.EqualizerSettings
+import com.exemple.lecteuraudio.loudness.NormMode
+import com.exemple.lecteuraudio.normalization.LoudnessSettings
 import kotlin.math.pow
 import kotlin.math.roundToInt
 
@@ -61,7 +63,22 @@ fun EqualizerScreen(onBack: () -> Unit) {
             Switch(checked = s.enabled, onCheckedChange = { v -> EqualizerSettings.update { it.copy(enabled = v) } })
         }
         AccentLine()
-        Spacer(Modifier.height(12.dp))
+        // Raccourci : normalisation du volume (aussi accessible depuis le lecteur vidéo)
+        val norm by LoudnessSettings.state.collectAsStateWithLifecycle()
+        Row(Modifier.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("NORMALISATION DU VOLUME", style = MaterialTheme.typography.labelMedium)
+                Text(
+                    if (norm.enabled) "Cible ${formatLufs(norm.targetLufs)} · " +
+                        (if (norm.mode == NormMode.TRACK) "par chanson" else "par album") + " · limiteur −1 dBTP"
+                    else "Désactivée",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Switch(checked = norm.enabled, onCheckedChange = { v -> LoudnessSettings.update { it.copy(enabled = v) } })
+        }
+        Spacer(Modifier.height(4.dp))
 
         ResponseCurve(
             s,

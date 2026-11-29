@@ -26,6 +26,35 @@ jobs:
         with:
           gradle-version: "8.9"
 
+      - name: Tests (sonie BS.1770, saturation, performances)
+        run: gradle testDebugUnitTest --stacktrace
+
+      - name: Rapport de tests
+        if: always()
+        run: |
+          {
+            echo "## Rapport de tests"
+            python3 - <<'PY'
+          import glob, re, xml.etree.ElementTree as ET
+          ok = ko = 0
+          lines = []
+          for f in sorted(glob.glob("app/build/test-results/testDebugUnitTest/*.xml")):
+              r = ET.parse(f).getroot()
+              ok += int(r.get("tests")) - int(r.get("failures")) - int(r.get("errors"))
+              ko += int(r.get("failures")) + int(r.get("errors"))
+              for tc in r.iter("testcase"):
+                  if tc.find("failure") is not None or tc.find("error") is not None:
+                      lines.append(f"- ❌ {tc.get('classname').split('.')[-1]}.{tc.get('name')}")
+              out = r.findtext("system-out") or ""
+              for l in out.splitlines():
+                  if l.startswith("RAPPORT | "):
+                      _, name, val = l.split(" | ", 2)
+                      lines.append(f"- {name} : **{val}**")
+          print(f"**{ok} réussis, {ko} échoués**\n")
+          print("\n".join(lines))
+          PY
+          } >> "$GITHUB_STEP_SUMMARY"
+
       - name: Compilation
         run: gradle assembleDebug --stacktrace
 

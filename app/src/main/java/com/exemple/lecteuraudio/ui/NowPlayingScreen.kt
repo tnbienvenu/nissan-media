@@ -59,6 +59,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.media3.common.Player
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.exemple.lecteuraudio.normalization.LoudnessStore
 import kotlinx.coroutines.delay
 
 @Composable
@@ -182,6 +184,16 @@ private fun Controls(player: PlayerConnection, modifier: Modifier) {
                 modifier = Modifier
                     .border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.5f), RoundedCornerShape(50))
                     .padding(horizontal = 12.dp, vertical = 4.dp),
+            )
+        }
+        val norm by LoudnessStore.status.collectAsStateWithLifecycle()
+        norm?.takeIf { !it.isVideo }?.let {
+            Spacer(Modifier.height(8.dp))
+            Text(
+                "NORMALISATION  ·  " + describeNormalization(it),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 2, overflow = TextOverflow.Ellipsis,
             )
         }
         Spacer(Modifier.height(20.dp))

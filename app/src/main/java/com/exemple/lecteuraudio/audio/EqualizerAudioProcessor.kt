@@ -4,28 +4,38 @@ import androidx.media3.common.C
 import androidx.media3.common.audio.AudioProcessor
 import androidx.media3.common.audio.BaseAudioProcessor
 import androidx.media3.common.util.UnstableApi
+import com.exemple.lecteuraudio.loudness.GainDecision
+import com.exemple.lecteuraudio.loudness.GainResolver
+import com.exemple.lecteuraudio.loudness.GainSource
+import com.exemple.lecteuraudio.loudness.NormMode
+import com.exemple.lecteuraudio.loudness.NormSettings
+import com.exemple.lecteuraudio.loudness.TagGains
+import com.exemple.lecteuraudio.loudness.TruePeakLimiter
+import com.exemple.lecteuraudio.normalization.LoudnessAnalyzer
+import com.exemple.lecteuraudio.normalization.LoudnessSettings
+import com.exemple.lecteuraudio.normalization.LoudnessStore
+import com.exemple.lecteuraudio.normalization.NormStatus
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
-import kotlin.math.abs
 import kotlin.math.exp
 import kotlin.math.max
-import kotlin.math.min
 import kotlin.math.pow
 
 /**
- * Moteur d'égalisation (musique et vidéo).
- * - Entrée en pleine résolution : 16, 24, 32 bits ou flottant (aucune réduction préalable en 16 bits).
- * - 10 bandes + basses + aigus, filtres biquad calculés en double précision (64 bits).
- * - Anti-saturation automatique : le gain est abaissé du pic de la courbe, sans distorsion.
- * - Limiteur de crête transparent (pas d'écrêtage « doux » qui colore le son).
- * - Sortie en flottant 32 bits, sans requantification.
- * - Suppression des silences d'encodage (lecture sans blanc entre les pistes).
+ * Moteur de traitement audio (musique et vidéo), dans cet ordre :
+ *  1. Suppression des silences d'encodage (lecture sans blanc entre les pistes).
+ *  2. Gain de normalisation de sonie (ITU-R BS.1770 / ReplayGain) + préampli de l'égaliseur.
+ *  3. Égaliseur 10 bandes + basses + aigus (biquads en double précision).
+ *  4. Limiteur True Peak à anticipation (−1 dBTP quand la normalisation agit).
+ * Entrée en pleine résolution (16/24/32 bits ou flottant), sortie en flottant 32 bits.
  */
 @UnstableApi
-class EqualizerAudioProcessor : BaseAudioProcessor() {
+class EqualizerAudioProcessor(private val isVideo: Boolean = false) : BaseAudioProcessor() {
 
     companion object {
-        private const val CEILING = 0.977 // ≈ -0,2 dBFS
+        private val NORM_CEILING = 10.0.pow(GainResolver.CEILING_DBTP / 20.0) // −1 dBTP
+        private const val EQ_ONLY_CEILING = 1.0                                   // 0 dBTP
+        private const val BYPASS_CEILING = 1e9                                    // limiteur neutre
 
         fun supports(encoding: Int) = encoding == C.ENCODING_PCM_16BIT ||
             encoding == C.ENCODING_PCM_24BIT ||
@@ -33,26 +43,39 @@ class EqualizerAudioProcessor : BaseAudioProcessor() {
             encoding == C.ENCODING_PCM_FLOAT
     }
 
-    private var appliedState: EqualizerSettings.State? = null
+    // --- Égaliseur ---
+    private var appliedEq: EqualizerSettings.State? = null
+    private var appliedNorm: NormSettings? = null
+    private var appliedVersion = -1
     private var appliedRate = 0
     private var appliedChannels = 0
-
-    private var coefs = DoubleArray(0)   // nFilters * 5
-    private var z = DoubleArray(0)       // nFilters * canaux * 2
+    private var trackChanged = true
+    private var coefs = DoubleArray(0)
+    private var z = DoubleArray(0)
     private var nFilters = 0
-    private var gain = 1.0
-    private var active = false
+    private var eqActive = false
 
-    // Limiteur
-    private var limGain = 1.0
-    private var release = 0.0
+    // --- Normalisation ---
+    private var trackKey: String? = null
+    private var trackTags: TagGains? = null
+    private var decision = GainDecision(0.0, GainSource.DISABLED)
+    private var analysisRequested = false
+    private var albumRequested = false
+    private var targetGain = 1.0
+    private var curGain = 1.0
+    private var snapGain = true
+    private var smoothCoef = 0.0
 
-    // Lecture sans blanc
+    // --- Limiteur ---
+    private var limiter: TruePeakLimiter? = null
+
+    // --- Lecture sans blanc (côté entrée) ---
     private var skipFrames = 0
     private var trimEndFrames = 0
-    private var held = FloatArray(0)
+    private var held = DoubleArray(0)
     private var heldCount = 0
 
+    private var raw = DoubleArray(0)
     private var work = FloatArray(0)
     private var frame = DoubleArray(0)
 
@@ -60,7 +83,17 @@ class EqualizerAudioProcessor : BaseAudioProcessor() {
     fun setTrim(startFrames: Int, endFrames: Int) {
         skipFrames = max(0, startFrames)
         trimEndFrames = max(0, endFrames)
-        heldCount = 0
+        heldCount = 0 // le reliquat de la piste précédente était son silence de fin
+    }
+
+    /** Nouvelle piste : appelé à la frontière exacte entre deux pistes. */
+    fun setTrack(key: String?, tags: TagGains?) {
+        trackKey = key
+        trackTags = tags
+        trackChanged = true
+        snapGain = true
+        analysisRequested = false
+        albumRequested = false
     }
 
     override fun onConfigure(inputAudioFormat: AudioProcessor.AudioFormat): AudioProcessor.AudioFormat {
@@ -73,28 +106,65 @@ class EqualizerAudioProcessor : BaseAudioProcessor() {
     }
 
     private fun prepare(sampleRate: Int, channels: Int) {
-        val s = EqualizerSettings.current
-        if (s === appliedState && sampleRate == appliedRate && channels == appliedChannels) return
+        val eq = EqualizerSettings.current
+        val ns = LoudnessSettings.current
+        val version = LoudnessStore.currentVersion
+        if (eq === appliedEq && ns === appliedNorm && version == appliedVersion && !trackChanged &&
+            sampleRate == appliedRate && channels == appliedChannels
+        ) return
 
-        val filters = EqMath.buildFilters(s, sampleRate)
-        val newCoefs = DoubleArray(filters.size * 5)
-        filters.forEachIndexed { i, c -> c.copyInto(newCoefs, i * 5) }
-
-        // On garde l'état des filtres si la structure ne change pas (évite les clics)
-        if (filters.size != nFilters || channels != appliedChannels) {
-            z = DoubleArray(filters.size * channels * 2)
+        // Égaliseur
+        if (eq !== appliedEq || sampleRate != appliedRate || channels != appliedChannels) {
+            val filters = EqMath.buildFilters(eq, sampleRate)
+            val newCoefs = DoubleArray(filters.size * 5)
+            filters.forEachIndexed { i, c -> c.copyInto(newCoefs, i * 5) }
+            if (filters.size != nFilters || channels != appliedChannels) {
+                z = DoubleArray(filters.size * channels * 2)
+            }
+            coefs = newCoefs
+            nFilters = filters.size
+            eqActive = eq.enabled
         }
-        coefs = newCoefs
-        nFilters = filters.size
-        active = s.enabled
-        val compensation = EqMath.headroomDb(s, sampleRate)
-        gain = if (s.enabled) 10.0.pow((s.preampDb - compensation) / 20.0) else 1.0
-        release = 1.0 - exp(-1.0 / (0.25 * sampleRate)) // retour en ~250 ms
-        if (!active) limGain = 1.0
+        if (limiter == null || sampleRate != appliedRate || channels != appliedChannels) {
+            limiter = TruePeakLimiter(channels, sampleRate)
+            smoothCoef = 1.0 - exp(-1.0 / (0.1 * sampleRate)) // constante de temps 100 ms
+        }
 
-        appliedState = s
+        // Normalisation de sonie
+        val key = trackKey
+        val track = key?.let { LoudnessStore.trackMeasure(it) }
+        val album = if (ns.mode == NormMode.ALBUM && key != null) LoudnessStore.albumMeasure(key) else null
+        decision = GainResolver.resolve(ns, isVideo, trackTags, track, album)
+        if (key != null && ns.enabled && !(isVideo && !ns.applyToVideos)) {
+            if (decision.source == GainSource.PENDING && !analysisRequested) {
+                analysisRequested = true
+                LoudnessAnalyzer.request(key, urgentRequest = true)
+            }
+            if (ns.mode == NormMode.ALBUM && album == null && track != null && !albumRequested) {
+                albumRequested = true
+                LoudnessAnalyzer.requestAlbumOf(key)
+            }
+        }
+        LoudnessStore.publishStatus(NormStatus(key, decision, isVideo))
+
+        // Gain total = normalisation + préampli de l'égaliseur (moins sa compensation automatique)
+        val eqGainDb = if (eq.enabled) eq.preampDb - EqMath.headroomDb(eq, sampleRate) else 0.0
+        targetGain = 10.0.pow((decision.gainDb + eqGainDb) / 20.0)
+        if (snapGain) { curGain = targetGain; snapGain = false }
+
+        val normActive = decision.source != GainSource.DISABLED && decision.source != GainSource.PENDING
+        limiter?.ceiling = when {
+            normActive -> NORM_CEILING
+            eq.enabled -> EQ_ONLY_CEILING
+            else -> BYPASS_CEILING
+        }
+
+        appliedEq = eq
+        appliedNorm = ns
+        appliedVersion = version
         appliedRate = sampleRate
         appliedChannels = channels
+        trackChanged = false
     }
 
     override fun queueInput(inputBuffer: ByteBuffer) {
@@ -112,24 +182,41 @@ class EqualizerAudioProcessor : BaseAudioProcessor() {
         val b = inputBuffer.slice().order(ByteOrder.LITTLE_ENDIAN)
         val frames = b.remaining() / (bytesPerSample * ch)
         inputBuffer.position(inputBuffer.limit())
-
         prepare(fmt.sampleRate, ch)
-        if (work.size < frames * ch) work = FloatArray(frames * ch)
-        if (frame.size < ch) frame = DoubleArray(ch)
 
+        // 1. Lecture et retenue des dernières trames (silence de fin de piste)
+        val n = frames * ch
+        if (raw.size < n) raw = DoubleArray(n)
+        for (i in 0 until n) raw[i] = readSample(b, encoding)
+        val keep = trimEndFrames * ch
+        if (held.size < keep) held = held.copyOf(keep)
+        val total = heldCount + n
+        val emit = max(0, total - keep)
+
+        if (work.size < emit) work = FloatArray(emit)
+        if (frame.size < ch) frame = DoubleArray(ch)
         val c = coefs
         val st = z
-        val n = nFilters
+        val nf = nFilters
+        val lim = limiter!!
         val tap = SpectrumTap.enabled
         if (tap) SpectrumTap.sampleRate = fmt.sampleRate
 
         var w = 0
-        for (f in 0 until frames) {
-            var peak = 0.0
+        var idx = 0
+        while (idx < emit) {
+            if (skipFrames > 0) { // 2. silence de début de piste
+                skipFrames--
+                idx += ch
+                continue
+            }
+            curGain += (targetGain - curGain) * smoothCoef
+            val g = curGain
             for (channel in 0 until ch) {
-                var x = readSample(b, encoding) * gain
-                if (active) {
-                    for (i in 0 until n) {
+                val src = idx + channel
+                var x = (if (src < heldCount) held[src] else raw[src - heldCount]) * g
+                if (eqActive) {
+                    for (i in 0 until nf) {
                         val k = i * 5
                         val zi = (i * ch + channel) * 2
                         // Forme directe II transposée (stable numériquement)
@@ -140,53 +227,32 @@ class EqualizerAudioProcessor : BaseAudioProcessor() {
                     }
                 }
                 frame[channel] = x
-                val a = abs(x)
-                if (a > peak) peak = a
             }
-            if (active) {
-                // Attaque immédiate, relâchement progressif : aucune crête ne dépasse le plafond
-                val need = if (peak > CEILING) CEILING / peak else 1.0
-                limGain = min(need, limGain + (1.0 - limGain) * release)
-            }
-            if (skipFrames > 0) {
-                skipFrames--
-                continue
-            }
+            lim.process(frame) // 4. limiteur True Peak
             var mono = 0.0
             for (channel in 0 until ch) {
-                val y = (frame[channel] * limGain).coerceIn(-1.0, 1.0)
+                val y = frame[channel].coerceIn(-1.0, 1.0)
                 mono += y
                 work[w++] = y.toFloat()
             }
             if (tap) SpectrumTap.put((mono / ch).toFloat())
+            idx += ch
         }
         if (tap) SpectrumTap.publish()
-        emit(w, ch)
-    }
 
-    /** Écrit la sortie en retenant les dernières trames (silence d'encodage de fin de piste). */
-    private fun emit(produced: Int, ch: Int) {
-        val keep = trimEndFrames * ch
-        if (keep == 0) {
-            val out = replaceOutputBuffer(produced * 4)
-            out.asFloatBuffer().put(work, 0, produced)
-            out.position(produced * 4)
-            out.flip()
-            return
+        // Nouvelle retenue : les « keep » derniers échantillons
+        val remaining = total - emit
+        if (remaining > 0) {
+            val fromHeld = max(0, heldCount - emit)
+            if (fromHeld > 0) System.arraycopy(held, heldCount - fromHeld, held, 0, fromHeld)
+            val fromRaw = remaining - fromHeld
+            System.arraycopy(raw, n - fromRaw, held, fromHeld, fromRaw)
         }
-        if (held.size < keep) held = held.copyOf(keep)
-        val total = heldCount + produced
-        val emitCount = max(0, total - keep)
-        val out = replaceOutputBuffer(emitCount * 4)
-        var e = 0
-        var i = 0
-        while (e < emitCount && i < heldCount) { out.putFloat(held[i++]); e++ }
-        var j = 0
-        while (e < emitCount) { out.putFloat(work[j++]); e++ }
-        val remainHeld = heldCount - i
-        System.arraycopy(held, i, held, 0, remainHeld)
-        System.arraycopy(work, j, held, remainHeld, produced - j)
-        heldCount = remainHeld + produced - j
+        heldCount = remaining
+
+        val out = replaceOutputBuffer(w * 4)
+        out.asFloatBuffer().put(work, 0, w)
+        out.position(w * 4)
         out.flip()
     }
 
@@ -204,20 +270,26 @@ class EqualizerAudioProcessor : BaseAudioProcessor() {
 
     override fun onFlush() {
         z.fill(0.0)
-        limGain = 1.0
+        limiter?.reset()
         heldCount = 0
+        snapGain = true
+        trackChanged = true
     }
 
     override fun onReset() {
-        appliedState = null
+        appliedEq = null
+        appliedNorm = null
+        appliedVersion = -1
         appliedRate = 0
         appliedChannels = 0
         coefs = DoubleArray(0)
         z = DoubleArray(0)
         nFilters = 0
-        limGain = 1.0
+        limiter = null
         skipFrames = 0
         trimEndFrames = 0
         heldCount = 0
+        snapGain = true
+        trackChanged = true
     }
 }
