@@ -10,6 +10,14 @@ data class ReleaseNote(val version: String, val date: String, val notes: List<St
 object ReleaseNotes {
     val all = listOf(
         ReleaseNote(
+            "1.8", "29/11/2026", listOf(
+                "Listes de lecture : bouton Ajouter, avec recherche et sélection multiple (tout sélectionner).",
+                "Listes de lecture : tri par titre, artiste, album, durée ou dossier ; inverser, mélanger.",
+                "Listes de lecture : mode Modifier (monter, descendre, retirer), « placer en tête », vider la liste.",
+                "Une nouvelle liste ouvre directement le choix des titres ; menu ⋮ sur chaque liste (renommer, supprimer).",
+            )
+        ),
+        ReleaseNote(
             "1.7", "29/11/2026", listOf(
                 "Nouveau menu ⋮ en haut de l'écran d'accueil : Paramètres et À propos.",
                 "Écran À propos : numéro de version, date de compilation et notes de version.",

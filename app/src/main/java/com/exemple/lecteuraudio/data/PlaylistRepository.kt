@@ -81,6 +81,17 @@ object PlaylistRepository {
         p.copy(itemIds = p.itemIds.toMutableList().also { if (index in it.indices) it.removeAt(index) })
     }
 
+    /** Remplace le contenu (tri, vidage). */
+    fun setItems(id: Long, ids: List<Long>) = edit(id) { it.copy(itemIds = ids) }
+
+    /** Ajoute en ignorant les éléments déjà présents ; renvoie le nombre réellement ajouté. */
+    fun addNew(id: Long, ids: List<Long>): Int {
+        val p = _playlists.value.find { it.id == id } ?: return 0
+        val fresh = ids.distinct().filterNot { it in p.itemIds }
+        if (fresh.isNotEmpty()) addItems(id, fresh)
+        return fresh.size
+    }
+
     fun move(id: Long, from: Int, to: Int) = edit(id) { p ->
         if (from !in p.itemIds.indices || to !in p.itemIds.indices) p
         else p.copy(itemIds = p.itemIds.toMutableList().also { it.add(to, it.removeAt(from)) })
