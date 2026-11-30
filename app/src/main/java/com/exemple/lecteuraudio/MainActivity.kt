@@ -75,6 +75,7 @@ class MainActivity : ComponentActivity() {
         LoudnessAnalyzer.init(this)
         CoverStore.init(this)
         com.exemple.lecteuraudio.data.LibrarySettings.init(this)
+        com.exemple.lecteuraudio.data.PlayStats.init(this)
         setContent { LecteurTheme { App(player) } }
     }
 

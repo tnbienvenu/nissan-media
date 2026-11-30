@@ -30,6 +30,9 @@ data class Track(
     val trackNumber: Int,
     /** Chemin du fichier (pour retrouver une image de pochette dans son dossier). */
     val path: String = "",
+    /** Date d'ajout sur l'appareil (secondes). */
+    val dateAdded: Long = 0L,
+    val genre: String = "",
 ) {
     fun toMediaItem(): MediaItem = MediaItem.Builder()
         .setMediaId(id.toString())
@@ -65,7 +68,8 @@ object MusicRepository {
             MediaStore.Audio.Media.DURATION,
             MediaStore.Audio.Media.TRACK,
             MediaStore.Audio.Media.DATA,
-        )
+            MediaStore.Audio.Media.DATE_ADDED,
+        ) + (if (Build.VERSION.SDK_INT >= 30) arrayOf(MediaStore.Audio.Media.GENRE) else emptyArray())
         val result = ArrayList<Track>()
         context.contentResolver.query(
             collection, projection,
@@ -80,6 +84,8 @@ object MusicRepository {
             val iDuration = c.getColumnIndexOrThrow(MediaStore.Audio.Media.DURATION)
             val iTrack = c.getColumnIndexOrThrow(MediaStore.Audio.Media.TRACK)
             val iData = c.getColumnIndexOrThrow(MediaStore.Audio.Media.DATA)
+            val iAdded = c.getColumnIndex(MediaStore.Audio.Media.DATE_ADDED)
+            val iGenre = if (Build.VERSION.SDK_INT >= 30) c.getColumnIndex(MediaStore.Audio.Media.GENRE) else -1
             while (c.moveToNext()) {
                 val id = c.getLong(iId)
                 val artist = c.getString(iArtist)
@@ -95,6 +101,8 @@ object MusicRepository {
                     folder = c.getString(iData)?.let { File(it).parentFile?.name } ?: "Racine",
                     trackNumber = c.getInt(iTrack) % 1000,
                     path = c.getString(iData) ?: "",
+                    dateAdded = if (iAdded >= 0) c.getLong(iAdded) else 0L,
+                    genre = (if (iGenre >= 0) c.getString(iGenre) else null)?.trim()?.takeUnless { it.isEmpty() || it == "<unknown>" } ?: "",
                 )
             }
         }

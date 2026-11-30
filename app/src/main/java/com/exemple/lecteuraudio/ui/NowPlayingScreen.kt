@@ -74,6 +74,20 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.platform.LocalContext
 import com.exemple.lecteuraudio.data.CoverStore
 import com.exemple.lecteuraudio.data.Track
+import com.exemple.lecteuraudio.data.PlayStats
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.FavoriteBorder
+import androidx.compose.runtime.produceState
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.text.font.FontWeight
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 @Composable
 fun NowPlayingScreen(
@@ -88,51 +102,81 @@ fun NowPlayingScreen(
     var showQueue by remember { mutableStateOf(false) }
     // Pochette en grand par défaut ; le visualiseur s'active avec son bouton
     var showSpectrum by rememberSaveable { mutableStateOf(false) }
-    BoxWithConstraints(Modifier.fillMaxSize()) {
+    val tint = rememberArtworkTint(player.currentUri)
+
+    BoxWithConstraints(
+        Modifier.fillMaxSize().background(
+            Brush.verticalGradient(listOf(tint, tint.copy(alpha = 0.55f).compositeOver(Palette.Fond), Palette.Fond))
+        )
+    ) {
         val landscape = maxWidth > maxHeight
-        Column(Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 8.dp)) {
+        Column(Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 6.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onBack) { Icon(Icons.Rounded.KeyboardArrowDown, "Fermer") }
-                Text(
-                    "LECTURE EN COURS", style = SectionTitle,
-                    color = MaterialTheme.colorScheme.secondary,
-                    textAlign = TextAlign.Center, modifier = Modifier.weight(1f),
-                )
-                IconButton(onClick = { showSpectrum = !showSpectrum }) {
-                    Icon(
-                        Icons.Rounded.GraphicEq, "Visualiseur",
-                        tint = if (showSpectrum) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                IconButton(onClick = onBack) { Icon(Icons.Rounded.KeyboardArrowDown, "Fermer", Modifier.size(30.dp)) }
+                Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text("Lecture en cours", style = MaterialTheme.typography.bodySmall,
+                        color = Color.White.copy(alpha = 0.65f))
+                    Text(
+                        if (player.queue.isEmpty()) "Nissan Média" else "Titre ${player.currentIndex + 1} sur ${player.queue.size}",
+                        style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold,
                     )
                 }
+                IconButton(onClick = { showSpectrum = !showSpectrum }) {
+                    Icon(Icons.Rounded.GraphicEq, "Visualiseur",
+                        tint = if (showSpectrum) MaterialTheme.colorScheme.primary else Color.White.copy(alpha = 0.8f))
+                }
+                IconButton(onClick = onOpenEqualizer) { Icon(Icons.Rounded.Equalizer, "Égaliseur") }
                 CoverMenu(currentTrack)
                 TrackMenu(player, currentTrack, allTracks, onShowGroup, onLibraryChanged)
-                IconButton(onClick = { showQueue = true }) {
-                    Icon(Icons.AutoMirrored.Rounded.QueueMusic, "File d'attente")
-                }
-                IconButton(onClick = onOpenEqualizer) {
-                    Icon(Icons.Rounded.Equalizer, "Égaliseur", tint = MaterialTheme.colorScheme.primary)
-                }
             }
-            AccentLine()
-            Spacer(Modifier.height(16.dp))
 
             if (landscape) {
-                // Écran de voiture / paysage : pochette à gauche, commandes à droite
-                Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
-                    BigArtwork(player, showSpectrum, Modifier.fillMaxHeight(0.9f).aspectRatio(1f))
-                    Spacer(Modifier.width(32.dp))
-                    Controls(player, Modifier.weight(1f))
+                // Écran de voiture / paysage : file d'attente à gauche, lecteur à droite
+                Row(Modifier.fillMaxSize().padding(top = 4.dp)) {
+                    QueuePanel(player, Modifier.weight(1f).fillMaxHeight())
+                    Spacer(Modifier.width(16.dp))
+                    Column(
+                        Modifier.weight(1f).fillMaxHeight(),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        BigArtwork(player, showSpectrum, Modifier.weight(1f).aspectRatio(1f, matchHeightConstraintsFirst = true))
+                        Spacer(Modifier.height(8.dp))
+                        Controls(player, Modifier.fillMaxWidth(), compact = true, onQueue = null)
+                    }
                 }
             } else {
-                Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
-                    BigArtwork(player, showSpectrum, Modifier.fillMaxWidth().aspectRatio(1f))
-                    Spacer(Modifier.height(24.dp))
-                    Controls(player, Modifier.fillMaxWidth())
+                Column(
+                    Modifier.fillMaxSize().padding(horizontal = 12.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Spacer(Modifier.height(12.dp))
+                    BigArtwork(player, showSpectrum,
+                        Modifier.weight(1f, fill = false).fillMaxWidth().aspectRatio(1f, matchHeightConstraintsFirst = true))
+                    Spacer(Modifier.height(20.dp))
+                    Controls(player, Modifier.fillMaxWidth(), compact = false, onQueue = { showQueue = true })
+                    Spacer(Modifier.height(12.dp))
                 }
             }
         }
     }
     if (showQueue) QueueSheet(player) { showQueue = false }
+}
+
+/** Couleur dominante de la pochette, assombrie, pour teinter le fond (comme Muzio / Samsung Music). */
+@Composable
+private fun rememberArtworkTint(uri: android.net.Uri?): Color {
+    val context = LocalContext.current
+    val coverVersion by CoverStore.version.collectAsStateWithLifecycle()
+    val target by produceState(Palette.BleuSombre, uri, coverVersion) {
+        val bmp = loadArtwork(context, uri, 160)
+        value = if (bmp == null) Palette.BleuSombre else withContext(Dispatchers.Default) {
+            val p = androidx.palette.graphics.Palette.from(bmp.asAndroidBitmap()).maximumColorCount(16).generate()
+            val argb = p.getDarkVibrantColor(p.getDominantColor(Palette.BleuSombre.toArgb()))
+            // Assombrie pour garder le texte blanc lisible
+            lerp(Color(argb), Color.Black, 0.35f)
+        }
+    }
+    return animateColorAsState(target, tween(700), label = "teinte").value
 }
 
 /** Bouton « Pochette » : choisir une image dans la galerie pour ce titre, son album ou son dossier. */
@@ -190,18 +234,18 @@ private fun BigArtwork(player: PlayerConnection, showSpectrum: Boolean, modifier
             BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap()
         }
     }
-    val shape = RoundedCornerShape(20.dp)
+    val shape = RoundedCornerShape(24.dp)
     val coverVersion by CoverStore.version.collectAsStateWithLifecycle()
     val custom = remember(player.currentUri, coverVersion) { player.currentUri?.let { CoverStore.customFor(it) } }
     Box(
         modifier
+            .shadow(24.dp, shape)
             .clip(shape)
-            .border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f), shape)
     ) {
         if (embedded != null && custom == null) {
             Image(embedded, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
         } else {
-            Artwork(player.currentUri, Modifier.fillMaxSize(), sizePx = 900, corner = 20.dp)
+            Artwork(player.currentUri, Modifier.fillMaxSize(), sizePx = 900, corner = 24.dp)
         }
         if (showSpectrum) {
             // Voile sombre en bas de la pochette + spectre animé
@@ -225,7 +269,7 @@ private fun BigArtwork(player: PlayerConnection, showSpectrum: Boolean, modifier
 }
 
 @Composable
-private fun Controls(player: PlayerConnection, modifier: Modifier) {
+private fun Controls(player: PlayerConnection, modifier: Modifier, compact: Boolean, onQueue: (() -> Unit)?) {
     var position by remember { mutableLongStateOf(0L) }
     var dragging by remember { mutableStateOf<Float?>(null) }
     LaunchedEffect(player.controller) {
@@ -235,41 +279,49 @@ private fun Controls(player: PlayerConnection, modifier: Modifier) {
         }
     }
     val duration = player.durationMs.coerceAtLeast(1L).toFloat()
+    val stats by PlayStats.state.collectAsStateWithLifecycle()
+    val favorite = player.currentMediaId?.let { it in stats.favorites } == true
+    val dim = Color.White.copy(alpha = 0.7f)
 
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(
-            player.metadata.title?.toString() ?: "Aucune piste",
-            style = MaterialTheme.typography.headlineSmall,
-            maxLines = 1, overflow = TextOverflow.Ellipsis,
-        )
-        Spacer(Modifier.height(4.dp))
-        Text(
-            listOfNotNull(player.metadata.artist, player.metadata.albumTitle).joinToString("  ·  "),
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1, overflow = TextOverflow.Ellipsis,
-        )
-        if (player.formatInfo.isNotEmpty()) {
-            Spacer(Modifier.height(12.dp))
-            Text(
-                player.formatInfo,
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier
-                    .border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.5f), RoundedCornerShape(50))
-                    .padding(horizontal = 12.dp, vertical = 4.dp),
-            )
+        // Cœur · titre / artiste · file d'attente
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = { PlayStats.toggleFavorite(player.currentMediaId) }, enabled = player.hasMedia) {
+                Icon(
+                    if (favorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
+                    if (favorite) "Retirer des favoris" else "Ajouter aux favoris",
+                    tint = if (favorite) Color(0xFFFF4D6D) else dim, modifier = Modifier.size(28.dp),
+                )
+            }
+            Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(
+                    player.metadata.title?.toString() ?: "Aucune piste",
+                    style = if (compact) MaterialTheme.typography.titleLarge else MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
+                )
+                Text(
+                    listOfNotNull(player.metadata.artist, player.metadata.albumTitle).joinToString("  ·  "),
+                    color = dim, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
+                )
+            }
+            if (onQueue != null) {
+                IconButton(onClick = onQueue) { Icon(Icons.AutoMirrored.Rounded.QueueMusic, "File d'attente", tint = dim) }
+            } else Spacer(Modifier.size(48.dp))
         }
-        val norm by LoudnessStore.status.collectAsStateWithLifecycle()
-        norm?.takeIf { !it.isVideo }?.let {
-            Spacer(Modifier.height(8.dp))
-            Text(
-                "NORMALISATION  ·  " + describeNormalization(it),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 2, overflow = TextOverflow.Ellipsis,
-            )
+        if (!compact) {
+            val norm by LoudnessStore.status.collectAsStateWithLifecycle()
+            val info = listOfNotNull(
+                player.formatInfo.takeIf { it.isNotEmpty() },
+                norm?.takeIf { !it.isVideo }?.let { "NORM. " + describeNormalization(it) },
+            ).joinToString("   ·   ")
+            if (info.isNotEmpty()) {
+                Spacer(Modifier.height(6.dp))
+                Text(info, style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = 0.5f),
+                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
         }
-        Spacer(Modifier.height(20.dp))
+        Spacer(Modifier.height(if (compact) 2.dp else 10.dp))
 
         Slider(
             value = (dragging ?: position.toFloat()).coerceIn(0f, duration),
@@ -280,41 +332,41 @@ private fun Controls(player: PlayerConnection, modifier: Modifier) {
             },
             valueRange = 0f..duration,
             colors = SliderDefaults.colors(
-                thumbColor = MaterialTheme.colorScheme.onSurface,
-                activeTrackColor = MaterialTheme.colorScheme.primary,
-                inactiveTrackColor = MaterialTheme.colorScheme.outline,
+                thumbColor = Color.White,
+                activeTrackColor = Color.White,
+                inactiveTrackColor = Color.White.copy(alpha = 0.25f),
             ),
         )
-        Row(Modifier.fillMaxWidth()) {
-            Text(formatTime(dragging?.toLong() ?: position), style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant)
+        val shown = dragging?.toLong() ?: position
+        Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp)) {
+            Text(formatTime(shown), style = MaterialTheme.typography.labelMedium, color = dim)
             Spacer(Modifier.weight(1f))
-            Text(formatTime(player.durationMs), style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("-" + formatTime((player.durationMs - shown).coerceAtLeast(0)), style = MaterialTheme.typography.labelMedium, color = dim)
         }
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(if (compact) 2.dp else 12.dp))
 
-        // Gros boutons, utilisables en conduite
+        // Gros boutons, utilisables en conduite : répéter · précédent · lecture · suivant · aléatoire
         Row(
             Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceEvenly,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            IconButton(onClick = player::toggleShuffle, modifier = Modifier.size(56.dp)) {
+            IconButton(onClick = player::cycleRepeat, modifier = Modifier.size(56.dp)) {
                 Icon(
-                    Icons.Rounded.Shuffle, "Aléatoire",
-                    tint = if (player.shuffle) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    if (player.repeatMode == Player.REPEAT_MODE_ONE) Icons.Rounded.RepeatOne else Icons.Rounded.Repeat,
+                    "Répéter", modifier = Modifier.size(28.dp),
+                    tint = if (player.repeatMode != Player.REPEAT_MODE_OFF) MaterialTheme.colorScheme.primary else dim,
                 )
             }
             IconButton(onClick = player::previous, modifier = Modifier.size(64.dp)) {
-                Icon(Icons.Rounded.SkipPrevious, "Précédent", modifier = Modifier.size(40.dp))
+                Icon(Icons.Rounded.SkipPrevious, "Précédent", modifier = Modifier.size(44.dp))
             }
             FilledIconButton(
                 onClick = player::togglePlay,
-                modifier = Modifier.size(84.dp),
+                modifier = Modifier.size(if (compact) 72.dp else 84.dp),
                 shape = CircleShape,
                 colors = IconButtonDefaults.filledIconButtonColors(
-                    containerColor = MaterialTheme.colorScheme.primary,
+                    containerColor = Color.White.copy(alpha = 0.18f), contentColor = Color.White,
                 ),
             ) {
                 Icon(
@@ -323,14 +375,12 @@ private fun Controls(player: PlayerConnection, modifier: Modifier) {
                 )
             }
             IconButton(onClick = player::next, modifier = Modifier.size(64.dp)) {
-                Icon(Icons.Rounded.SkipNext, "Suivant", modifier = Modifier.size(40.dp))
+                Icon(Icons.Rounded.SkipNext, "Suivant", modifier = Modifier.size(44.dp))
             }
-            IconButton(onClick = player::cycleRepeat, modifier = Modifier.size(56.dp)) {
+            IconButton(onClick = player::toggleShuffle, modifier = Modifier.size(56.dp)) {
                 Icon(
-                    if (player.repeatMode == Player.REPEAT_MODE_ONE) Icons.Rounded.RepeatOne else Icons.Rounded.Repeat,
-                    "Répéter",
-                    tint = if (player.repeatMode != Player.REPEAT_MODE_OFF) MaterialTheme.colorScheme.primary
-                    else MaterialTheme.colorScheme.onSurfaceVariant,
+                    Icons.Rounded.Shuffle, "Aléatoire", modifier = Modifier.size(28.dp),
+                    tint = if (player.shuffle) MaterialTheme.colorScheme.primary else dim,
                 )
             }
         }

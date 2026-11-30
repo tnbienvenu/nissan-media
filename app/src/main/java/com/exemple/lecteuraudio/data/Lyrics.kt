@@ -37,6 +37,11 @@ object Lyrics {
 
     fun hasImported(context: Context, t: Track) = importedFile(context, t).exists()
 
+    /** Test rapide (sans lire le fichier audio) : paroles importées ou fichier .lrc voisin. */
+    fun quickHas(context: Context, t: Track): Boolean = runCatching {
+        hasImported(context, t) || (t.path.isNotEmpty() && File(t.path.substringBeforeLast('.') + ".lrc").exists())
+    }.getOrDefault(false)
+
     fun removeImported(context: Context, t: Track) = importedFile(context, t).delete()
 
     suspend fun import(context: Context, t: Track, source: Uri): Boolean = withContext(Dispatchers.IO) {

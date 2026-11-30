@@ -19,7 +19,7 @@ import com.exemple.lecteuraudio.data.Track
 import com.google.common.util.concurrent.ListenableFuture
 import java.util.Locale
 
-data class QueueEntry(val mediaId: String, val title: String, val subtitle: String)
+data class QueueEntry(val mediaId: String, val title: String, val subtitle: String, val uri: Uri? = null)
 
 /** Pont entre l'interface Compose et le service de lecture. */
 class PlayerConnection {
@@ -73,6 +73,7 @@ class PlayerConnection {
                     item.mediaId,
                     item.mediaMetadata.title?.toString() ?: "Sans titre",
                     item.mediaMetadata.artist?.toString() ?: "",
+                    item.requestMetadata.mediaUri ?: item.localConfiguration?.uri,
                 )
             }
         }
@@ -81,6 +82,7 @@ class PlayerConnection {
         metadata = p.mediaMetadata
         hasMedia = p.mediaItemCount > 0
         currentMediaId = p.currentMediaItem?.mediaId
+        if (p.isPlaying) com.exemple.lecteuraudio.data.PlayStats.recordPlay(currentMediaId)
         currentUri = p.currentMediaItem?.let { it.requestMetadata.mediaUri ?: it.localConfiguration?.uri }
         durationMs = p.duration.takeIf { it > 0 } ?: 0L
         shuffle = p.shuffleModeEnabled

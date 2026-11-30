@@ -4,6 +4,14 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.automirrored.rounded.Sort
+import androidx.compose.material3.ScrollableTabRow
+import androidx.compose.material3.FloatingActionButton
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.border
+import androidx.compose.material.icons.automirrored.rounded.QueueMusic
+import androidx.compose.ui.draw.clip
 import androidx.compose.material3.Checkbox
 import com.exemple.lecteuraudio.data.Duplicates
 import com.exemple.lecteuraudio.data.LibrarySettings
@@ -69,9 +77,21 @@ import com.exemple.lecteuraudio.data.PlaylistKind
 import com.exemple.lecteuraudio.data.Track
 
 private enum class LibTab(val label: String, val icon: ImageVector) {
-    TITRES("TITRES", Icons.Rounded.MusicNote),
-    ARTISTES("ARTISTES", Icons.Rounded.Person),
-    DOSSIERS("DOSSIERS", Icons.Rounded.Folder),
+    TITRES("Chansons", Icons.Rounded.MusicNote),
+    ARTISTES("Artistes", Icons.Rounded.Person),
+    DOSSIERS("Dossiers", Icons.Rounded.Folder),
+    GENRES("Genres", Icons.Rounded.MusicNote),
+}
+
+private enum class SortBy(val label: String) {
+    TITRE("Titre"), ARTISTE("Artiste"), AJOUT("Date ajoutée"), DUREE("Durée");
+
+    fun sort(list: List<Track>): List<Track> = when (this) {
+        TITRE -> list.sortedBy { it.title.lowercase() }
+        ARTISTE -> list.sortedWith(compareBy({ it.artist.lowercase() }, { it.title.lowercase() }))
+        AJOUT -> list.sortedByDescending { it.dateAdded }
+        DUREE -> list.sortedByDescending { it.durationMs }
+    }
 }
 
 data class TrackGroup(val title: String, val subtitle: String, val tracks: List<Track>)
@@ -82,6 +102,8 @@ fun MusicSection(
     vm: LibraryViewModel,
     player: PlayerConnection,
     onAddToPlaylist: (AddRequest) -> Unit,
+    searchOpen: Boolean = false,
+    onCloseSearch: () -> Unit = {},
 ) {
     val allTracks by vm.tracks.collectAsStateWithLifecycle()
     val libSettings by LibrarySettings.state.collectAsStateWithLifecycle()
@@ -106,6 +128,13 @@ fun MusicSection(
         }.sortedBy { it.title.lowercase() }
     }
 
+    val genres = remember(tracks) {
+        tracks.groupBy { it.genre.ifEmpty { "Genre inconnu" } }.map { (name, t) ->
+            TrackGroup(name, "${t.size} chansons", t.sortedBy { it.title.lowercase() })
+        }.sortedWith(compareBy({ it.title == "Genre inconnu" }, { it.title.lowercase() }))
+    }
+    if (searchOpen && tab != LibTab.TITRES) tab = LibTab.TITRES
+
     val addTracks = { list: List<Track> -> onAddToPlaylist(AddRequest(PlaylistKind.AUDIO, list.map { it.id })) }
 
     Box(Modifier.fillMaxSize()) {
@@ -115,32 +144,36 @@ fun MusicSection(
             tracks.isEmpty() -> CenterMessage("Aucun fichier audio trouvé sur l'appareil.", "ACTUALISER") { vm.load() }
             group != null -> GroupDetail(group, player, onBack = { openGroup = null }, onAdd = addTracks)
             else -> Column(Modifier.fillMaxSize()) {
-                TabRow(
+                ScrollableTabRow(
                     selectedTabIndex = tab.ordinal,
-                    containerColor = MaterialTheme.colorScheme.background,
+                    containerColor = androidx.compose.ui.graphics.Color.Transparent,
+                    edgePadding = 8.dp,
                     indicator = { positions ->
                         TabRowDefaults.SecondaryIndicator(
                             Modifier.tabIndicatorOffset(positions[tab.ordinal]),
                             color = MaterialTheme.colorScheme.primary,
                         )
                     },
-                    divider = {},
+                    divider = { AccentLine() },
                 ) {
                     LibTab.entries.forEach { t ->
                         Tab(
                             selected = tab == t,
                             onClick = { tab = t },
-                            icon = { Icon(t.icon, null) },
-                            text = { Text(t.label, style = MaterialTheme.typography.labelSmall) },
-                            selectedContentColor = MaterialTheme.colorScheme.primary,
+                            text = {
+                                Text(t.label, style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = if (tab == t) FontWeight.SemiBold else FontWeight.Normal)
+                            },
+                            selectedContentColor = MaterialTheme.colorScheme.onSurface,
                             unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                 }
                 when (tab) {
-                    LibTab.TITRES -> AllTracks(tracks, player, addTracks)
+                    LibTab.TITRES -> AllTracks(tracks, player, addTracks, searchOpen, onCloseSearch)
                     LibTab.ARTISTES -> GroupList(artists, player) { openGroup = it }
                     LibTab.DOSSIERS -> GroupList(folders, player) { openGroup = it }
+                    LibTab.GENRES -> GroupList(genres, player) { openGroup = it }
                 }
             }
         }
@@ -161,24 +194,66 @@ fun CenterMessage(text: String, action: String, onClick: () -> Unit) {
 }
 
 @Composable
-private fun AllTracks(tracks: List<Track>, player: PlayerConnection, onAdd: (List<Track>) -> Unit) {
+private fun AllTracks(
+    tracks: List<Track>,
+    player: PlayerConnection,
+    onAdd: (List<Track>) -> Unit,
+    searchOpen: Boolean,
+    onCloseSearch: () -> Unit,
+) {
     var query by rememberSaveable { mutableStateOf("") }
-    val filtered = remember(tracks, query) {
-        if (query.isBlank()) tracks else tracks.filter {
-            it.title.contains(query, true) || it.artist.contains(query, true) || it.album.contains(query, true)
-        }
+    var sortBy by rememberSaveable { mutableStateOf(SortBy.TITRE) }
+    var sortMenu by remember { mutableStateOf(false) }
+    if (!searchOpen && query.isNotEmpty()) query = ""
+    val filtered = remember(tracks, query, sortBy) {
+        sortBy.sort(
+            if (query.isBlank()) tracks else tracks.filter {
+                it.title.contains(query, true) || it.artist.contains(query, true) || it.album.contains(query, true)
+            }
+        )
     }
     Column(Modifier.fillMaxSize()) {
-        OutlinedTextField(
-            value = query,
-            onValueChange = { query = it },
-            placeholder = { Text("Rechercher un titre, un artiste, un album") },
-            leadingIcon = { Icon(Icons.Rounded.Search, null) },
-            singleLine = true,
-            shape = RoundedCornerShape(12.dp),
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-        )
-        TrackList(filtered, player, onAdd)
+        if (searchOpen) {
+            OutlinedTextField(
+                value = query,
+                onValueChange = { query = it },
+                placeholder = { Text("Rechercher un titre, un artiste, un album") },
+                leadingIcon = { Icon(Icons.Rounded.Search, null) },
+                trailingIcon = { IconButton(onClick = onCloseSearch) { Icon(Icons.Rounded.Close, "Fermer la recherche") } },
+                singleLine = true,
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+            )
+        }
+        Row(
+            Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text("${filtered.size} chanson${if (filtered.size > 1) "s" else ""}",
+                color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+            Box {
+                androidx.compose.material3.TextButton(onClick = { sortMenu = true }) {
+                    Text(sortBy.label, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Icon(Icons.AutoMirrored.Rounded.Sort, "Trier", tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(start = 6.dp).size(20.dp))
+                }
+                DropdownMenu(expanded = sortMenu, onDismissRequest = { sortMenu = false }) {
+                    SortBy.entries.forEach { o ->
+                        DropdownMenuItem(
+                            text = { Text(o.label, fontWeight = if (o == sortBy) FontWeight.SemiBold else FontWeight.Normal) },
+                            onClick = { sortBy = o; sortMenu = false },
+                        )
+                    }
+                }
+            }
+        }
+        TrackList(filtered, player, onAdd, fab = {
+            FloatingActionButton(
+                onClick = { player.play(filtered, 0, shuffled = true) },
+                shape = CircleShape,
+                containerColor = MaterialTheme.colorScheme.primary,
+            ) { Icon(Icons.Rounded.Shuffle, "Tout lire en aléatoire") }
+        })
     }
 }
 
@@ -189,6 +264,7 @@ private fun TrackList(
     player: PlayerConnection,
     onAdd: (List<Track>) -> Unit,
     header: (@Composable () -> Unit)? = null,
+    fab: (@Composable () -> Unit)? = null,
 ) {
     // Mode Sélection : appui long sur un titre
     var selected by remember(tracks) { mutableStateOf<Set<Long>>(emptySet()) }
@@ -197,7 +273,7 @@ private fun TrackList(
     fun chosen() = tracks.filter { it.id in selected }
 
     Box(Modifier.fillMaxSize()) {
-        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = if (selecting) 120.dp else 8.dp)) {
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = if (selecting) 120.dp else if (fab != null) 88.dp else 8.dp)) {
             if (header != null) item { header() }
             itemsIndexed(tracks, key = { _, t -> t.id }) { index, t ->
                 TrackRow(
@@ -212,6 +288,7 @@ private fun TrackList(
                 )
             }
         }
+        if (!selecting && fab != null) Box(Modifier.align(Alignment.BottomEnd).padding(16.dp)) { fab() }
         if (selecting) {
             SelectionBar(
                 count = selected.size, total = tracks.size,
@@ -250,27 +327,46 @@ private fun TrackRow(
                 when {
                     selected == true -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f)
                     isCurrent -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f)
-                    else -> MaterialTheme.colorScheme.background
+                    else -> androidx.compose.ui.graphics.Color.Transparent
                 }
             )
             .padding(start = if (selected != null) 4.dp else 16.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (selected != null) Checkbox(checked = selected, onCheckedChange = { onClick() })
-        Artwork(t.uri, Modifier.size(52.dp))
-        Spacer(Modifier.width(14.dp))
+        Artwork(t.uri, Modifier.size(56.dp), corner = 10.dp)
+        Spacer(Modifier.width(16.dp))
         Column(Modifier.weight(1f)) {
             Text(
                 t.title, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                style = MaterialTheme.typography.titleMedium,
                 color = if (isCurrent) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
                 fontWeight = if (isCurrent) FontWeight.SemiBold else FontWeight.Normal,
             )
-            Text(
-                "${t.artist}  ·  ${formatTime(t.durationMs)}",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1, overflow = TextOverflow.Ellipsis,
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                val context = androidx.compose.ui.platform.LocalContext.current
+                val hasLyrics by androidx.compose.runtime.produceState(false, t.id) {
+                    value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                        com.exemple.lecteuraudio.data.Lyrics.quickHas(context, t)
+                    }
+                }
+                if (hasLyrics) {
+                    Text(
+                        "PAROLES", style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier
+                            .border(1.dp, MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f), RoundedCornerShape(50))
+                            .padding(horizontal = 6.dp, vertical = 1.dp),
+                    )
+                    Spacer(Modifier.width(6.dp))
+                }
+                Text(
+                    "${t.artist}  ·  ${formatTime(t.durationMs)}",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
         if (selected == null) Box {
             IconButton(onClick = { menu = true }) {
@@ -293,10 +389,10 @@ private fun GroupList(groups: List<TrackGroup>, player: PlayerConnection, onOpen
                 Modifier.fillMaxWidth().clickable { onOpen(g) }.padding(horizontal = 16.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Artwork(g.tracks.first().uri, Modifier.size(60.dp))
+                Artwork(g.tracks.first().uri, Modifier.size(60.dp), corner = 10.dp)
                 Spacer(Modifier.width(14.dp))
                 Column(Modifier.weight(1f)) {
-                    Text(g.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(g.title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium)
                     Text(
                         g.subtitle, style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1,
@@ -362,35 +458,51 @@ private fun GroupDetail(
 @Composable
 fun MiniPlayer(player: PlayerConnection, onOpen: () -> Unit) {
     if (!player.hasMedia) return
-    Column {
-        AccentLine()
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .background(MaterialTheme.colorScheme.surfaceContainer)
-                .clickable(onClick = onOpen)
-                .padding(horizontal = 12.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Artwork(player.currentUri, Modifier.size(48.dp))
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) {
-                Text(player.metadata.title?.toString() ?: "", maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(
-                    player.metadata.artist?.toString() ?: "",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1,
-                )
-            }
-            IconButton(onClick = player::togglePlay, modifier = Modifier.size(56.dp)) {
-                Icon(
-                    if (player.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                    "Lecture", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(34.dp),
-                )
-            }
-            IconButton(onClick = player::next, modifier = Modifier.size(56.dp)) {
-                Icon(Icons.Rounded.SkipNext, "Suivant", modifier = Modifier.size(30.dp))
-            }
+    var showQueue by remember { mutableStateOf(false) }
+    var progress by remember { mutableStateOf(0f) }
+    androidx.compose.runtime.LaunchedEffect(player.controller) {
+        while (true) {
+            progress = if (player.durationMs > 0) (player.position().toFloat() / player.durationMs).coerceIn(0f, 1f) else 0f
+            kotlinx.coroutines.delay(500)
         }
     }
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 10.dp, vertical = 6.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+            .clickable(onClick = onOpen),
+    ) {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Artwork(player.currentUri, Modifier.size(50.dp), corner = 10.dp)
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(player.metadata.title?.toString() ?: "", maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    style = MaterialTheme.typography.titleMedium)
+                Text(
+                    player.metadata.artist?.toString() ?: "",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                )
+            }
+            IconButton(onClick = player::togglePlay, modifier = Modifier.size(52.dp)) {
+                Icon(
+                    if (player.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                    "Lecture", modifier = Modifier.size(34.dp),
+                )
+            }
+            IconButton(onClick = { showQueue = true }, modifier = Modifier.size(52.dp)) {
+                Icon(Icons.AutoMirrored.Rounded.QueueMusic, "File d'attente", modifier = Modifier.size(28.dp))
+            }
+        }
+        // Avancement du titre
+        Box(Modifier.fillMaxWidth().height(2.dp).background(MaterialTheme.colorScheme.outline)) {
+            Box(Modifier.fillMaxWidth(progress).height(2.dp).background(MaterialTheme.colorScheme.primary))
+        }
+    }
+    if (showQueue) QueueSheet(player) { showQueue = false }
 }

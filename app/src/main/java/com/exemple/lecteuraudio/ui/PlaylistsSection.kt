@@ -1,6 +1,13 @@
 package com.exemple.lecteuraudio.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -17,6 +24,12 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.material.icons.rounded.Whatshot
+import androidx.compose.material.icons.rounded.NewReleases
+import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.Favorite
+import com.exemple.lecteuraudio.data.PlayStats
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
@@ -83,6 +96,30 @@ fun PlaylistsSection(
     var renamingList by remember { mutableStateOf<Playlist?>(null) }
     var deletingList by remember { mutableStateOf<Playlist?>(null) }
 
+    val stats by PlayStats.state.collectAsStateWithLifecycle()
+    var smartOpen by remember { mutableStateOf<TrackGroup?>(null) }
+    val smart = remember(tracks, stats) {
+        listOf(
+            SmartList("Les plus joués", PlayStats.mostPlayed(tracks, stats), Icons.Rounded.Whatshot),
+            SmartList("Derniers ajoutés", PlayStats.recentlyAdded(tracks), Icons.Rounded.NewReleases),
+            SmartList("Joués récemment", PlayStats.recentlyPlayed(tracks, stats), Icons.Rounded.History),
+            SmartList("Favoris", PlayStats.favorites(tracks, stats), Icons.Rounded.Favorite),
+        )
+    }
+    smartOpen?.let { g ->
+        BackHandler { smartOpen = null }
+        // Liste rafraîchie (ex. un favori retiré)
+        val fresh = smart.find { it.title == g.title }?.let { TrackGroup(it.title, "${it.tracks.size} chansons", it.tracks) } ?: g
+        if (fresh.tracks.isEmpty()) {
+            Column(Modifier.fillMaxSize()) {
+                IconButton(onClick = { smartOpen = null }) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Retour") }
+                Text("« ${g.title} » est vide pour l'instant.", color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(24.dp))
+            }
+        } else TrackGroupScreen(fresh, player, onBack = { smartOpen = null })
+        return
+    }
+
     val open = playlists.find { it.id == openId }
     if (open != null) {
         BackHandler { openId = null }
@@ -110,7 +147,7 @@ fun PlaylistsSection(
         Column(Modifier.fillMaxSize()) {
             TabRow(
                 selectedTabIndex = kind.ordinal,
-                containerColor = MaterialTheme.colorScheme.background,
+                containerColor = Color.Transparent,
                 indicator = { positions ->
                     TabRowDefaults.SecondaryIndicator(
                         Modifier.tabIndicatorOffset(positions[kind.ordinal]),
@@ -136,7 +173,7 @@ fun PlaylistsSection(
             }
 
             val lists = playlists.filter { it.kind == kind }
-            if (lists.isEmpty()) {
+            if (lists.isEmpty() && kind == PlaylistKind.VIDEO) {
                 Text(
                     if (kind == PlaylistKind.AUDIO)
                         "Aucune liste audio.\nCrée-en une, ou utilise le menu ⋮ d'un titre."
@@ -150,6 +187,17 @@ fun PlaylistsSection(
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(start = 10.dp, end = 10.dp, top = 4.dp, bottom = 96.dp),
             ) {
+                if (kind == PlaylistKind.AUDIO) {
+                    items(smart, key = { "smart_" + it.title }) { sl ->
+                        SmartTile(sl,
+                            onOpen = { smartOpen = TrackGroup(sl.title, "${sl.tracks.size} chansons", sl.tracks) },
+                            onPlay = { player.play(sl.tracks, 0) })
+                    }
+                    item(span = { GridItemSpan(maxLineSpan) }, key = "titre_listes") {
+                        Text("Mes listes de lecture", style = MaterialTheme.typography.titleMedium,
+                            modifier = Modifier.padding(start = 8.dp, top = 16.dp, bottom = 4.dp))
+                    }
+                }
                 items(lists, key = { it.id }) { p ->
                     val firstUri = if (p.kind == PlaylistKind.AUDIO)
                         p.itemIds.firstNotNullOfOrNull { tracksById[it] }?.uri
@@ -197,5 +245,48 @@ fun PlaylistsSection(
                 openId = p.id
             },
         )
+    }
+}
+
+class SmartList(val title: String, val tracks: List<Track>, val icon: androidx.compose.ui.graphics.vector.ImageVector)
+
+/** Tuile illustrée d'une liste automatique (pochette du premier titre, titre, nombre, bouton ▶). */
+@Composable
+private fun SmartTile(sl: SmartList, onOpen: () -> Unit, onPlay: () -> Unit) {
+    Box(
+        Modifier
+            .padding(4.dp)
+            .fillMaxWidth()
+            .aspectRatio(1.4f)
+            .clip(androidx.compose.foundation.shape.RoundedCornerShape(14.dp))
+            .clickable(onClick = onOpen)
+    ) {
+        if (sl.tracks.isNotEmpty()) {
+            Artwork(sl.tracks.first().uri, Modifier.fillMaxSize(), sizePx = 400, corner = 0.dp, placeholder = sl.icon)
+        } else {
+            Box(Modifier.fillMaxSize().background(
+                Brush.linearGradient(listOf(Palette.BleuSombre, Palette.PanneauClair))), contentAlignment = Alignment.Center) {
+                Icon(sl.icon, null, tint = Palette.Argent.copy(alpha = 0.5f), modifier = Modifier.size(40.dp))
+            }
+        }
+        Box(Modifier.fillMaxSize().background(
+            Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.75f)))))
+        Row(
+            Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(start = 12.dp, end = 6.dp, bottom = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(sl.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold,
+                    color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text("${sl.tracks.size} chansons", style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.8f))
+            }
+            if (sl.tracks.isNotEmpty()) {
+                IconButton(onClick = onPlay) {
+                    Box(Modifier.size(34.dp).clip(CircleShape).background(Color.White), contentAlignment = Alignment.Center) {
+                        Icon(Icons.Rounded.PlayArrow, "Lire", tint = Color.Black)
+                    }
+                }
+            }
+        }
     }
 }

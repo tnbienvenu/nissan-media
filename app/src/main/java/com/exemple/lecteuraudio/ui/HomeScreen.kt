@@ -1,6 +1,10 @@
 package com.exemple.lecteuraudio.ui
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.background
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -61,21 +65,29 @@ fun HomeScreen(
     val context = LocalContext.current
     var section by rememberSaveable { mutableStateOf(Section.MUSIQUE) }
     var addRequest by remember { mutableStateOf<AddRequest?>(null) }
+    var searchOpen by rememberSaveable { mutableStateOf(false) }
 
     val playVideos = { list: List<Video>, index: Int ->
         player.controller?.pause()
         context.startActivity(VideoPlayerActivity.intent(context, list, index))
     }
 
-    Column(Modifier.fillMaxSize()) {
+    Column(
+        Modifier.fillMaxSize().background(
+            Brush.verticalGradient(0f to Palette.BleuSombre, 0.35f to Palette.Fond)
+        )
+    ) {
         Row(
-            Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 8.dp),
+            Modifier.fillMaxWidth().padding(start = 20.dp, end = 4.dp, top = 10.dp, bottom = 2.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(section.title, style = SectionTitle, color = MaterialTheme.colorScheme.secondary,
+            Text("Nissan Média", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Medium,
                 modifier = Modifier.weight(1f))
+            if (section == Section.MUSIQUE && musicGranted) {
+                IconButton(onClick = { searchOpen = !searchOpen }) { Icon(Icons.Rounded.Search, "Rechercher") }
+            }
             IconButton(onClick = onOpenEqualizer) {
-                Icon(Icons.Rounded.Equalizer, "Égaliseur", tint = MaterialTheme.colorScheme.primary)
+                Icon(Icons.Rounded.Equalizer, "Égaliseur")
             }
             Box {
                 var menu by remember { mutableStateOf(false) }
@@ -96,12 +108,11 @@ fun HomeScreen(
                 }
             }
         }
-        AccentLine(Modifier.padding(horizontal = 16.dp))
 
         Box(Modifier.weight(1f).fillMaxWidth()) {
             when (section) {
                 Section.MUSIQUE ->
-                    if (musicGranted) MusicSection(vm, player) { addRequest = it }
+                    if (musicGranted) MusicSection(vm, player, { addRequest = it }, searchOpen, onCloseSearch = { searchOpen = false })
                     else CenterMessage("L'application a besoin d'accéder à ta musique.", "AUTORISER", onRequestPermission)
                 Section.VIDEOS ->
                     if (videoGranted) VideoSection(vm, playVideos) { addRequest = it }
@@ -112,7 +123,7 @@ fun HomeScreen(
 
         MiniPlayer(player, onOpenPlayer)
 
-        NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainer) {
+        NavigationBar(containerColor = MaterialTheme.colorScheme.background) {
             Section.entries.forEach { s ->
                 NavigationBarItem(
                     selected = section == s,
