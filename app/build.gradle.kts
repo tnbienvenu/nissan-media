@@ -54,6 +54,7 @@ android {
 }
 
 dependencies {
+    implementation("androidx.palette:palette-ktx:1.0.0")
     // Moteur audio
     val media3 = "1.5.0"
     implementation("androidx.media3:media3-exoplayer:$media3")

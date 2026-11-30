@@ -16,6 +16,16 @@ object ReleaseNotes {
     private val raw = listOf(
         ReleaseNote(
             CURRENT, "30/11/2026", listOf(
+                "Nouvel affichage inspiré de Muzio et Samsung Music.",
+                "Écran de lecture : grande pochette arrondie, fond teinté aux couleurs de la pochette, cœur Favoris, temps restant, gros bouton Lecture rond.",
+                "Écran de la voiture (paysage) : file d'attente avec pochettes à gauche, lecteur à droite.",
+                "Bibliothèque : onglets Chansons, Artistes, Dossiers, Genres ; nombre de chansons et tri (titre, artiste, date ajoutée, durée) ; badge PAROLES ; bouton rond « tout en aléatoire » ; recherche par la loupe.",
+                "Mini-lecteur arrondi avec barre d'avancement et accès à la file d'attente.",
+                "Listes automatiques illustrées : Les plus joués, Derniers ajoutés, Joués récemment, Favoris.",
+            )
+        ),
+        ReleaseNote(
+            "1.13", "30/11/2026", listOf(
                 "Son : nouvel écran à trois onglets (Égaliseur, Tonalité, Réverbération) avec boutons rotatifs.",
                 "Égaliseur : préampli en curseur vertical à côté des 10 bandes ; basses et aigus en boutons rotatifs.",
                 "Tonalité : balance, largeur stéréo, mode mono, tempo (0,5× à 2×, hauteur conservée), volume du lecteur.",

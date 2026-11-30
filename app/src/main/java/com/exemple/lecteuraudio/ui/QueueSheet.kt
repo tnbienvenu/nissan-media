@@ -2,21 +2,26 @@ package com.exemple.lecteuraudio.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
+import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -32,72 +37,84 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.exemple.lecteuraudio.data.PlaylistKind
 import com.exemple.lecteuraudio.data.PlaylistRepository
 
-/** File d'attente modifiable : sauter à un titre, déplacer, retirer, enregistrer en liste. */
+/** File d'attente modifiable, en panneau du bas (téléphone). */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun QueueSheet(player: PlayerConnection, onDismiss: () -> Unit) {
+    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = MaterialTheme.colorScheme.surfaceContainer) {
+        QueuePanel(player, Modifier.fillMaxHeight(0.8f))
+    }
+}
+
+/**
+ * Liste de la file d'attente avec pochettes : sauter à un titre, déplacer, retirer, enregistrer en liste.
+ * Utilisée dans le panneau du bas et, en paysage (écran de voiture), à gauche du lecteur.
+ */
+@Composable
+fun QueuePanel(player: PlayerConnection, modifier: Modifier = Modifier, transparent: Boolean = false) {
     var saving by remember { mutableStateOf(false) }
     val listState = rememberLazyListState()
-    LaunchedEffect(Unit) {
-        if (player.currentIndex in player.queue.indices) listState.scrollToItem(player.currentIndex)
+    LaunchedEffect(player.currentIndex) {
+        if (player.currentIndex in player.queue.indices) listState.animateScrollToItem((player.currentIndex - 2).coerceAtLeast(0))
     }
-
-    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = MaterialTheme.colorScheme.surfaceContainer) {
-        Row(
-            Modifier.fillMaxWidth().padding(horizontal = 20.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text("FILE D'ATTENTE  ·  ${player.queue.size}", style = SectionTitle,
-                color = MaterialTheme.colorScheme.secondary, modifier = Modifier.weight(1f))
-            TextButton(onClick = { saving = true }, enabled = player.queue.isNotEmpty()) {
-                Text("ENREGISTRER")
-            }
+    Column(modifier) {
+        Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("File d'attente", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+            Text(
+                if (player.queue.isEmpty()) "0" else "${player.currentIndex + 1}/${player.queue.size}",
+                style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            TextButton(onClick = { saving = true }, enabled = player.queue.isNotEmpty()) { Text("ENREGISTRER") }
         }
-        LazyColumn(state = listState, modifier = Modifier.fillMaxHeight(0.75f)) {
+        LazyColumn(state = listState, modifier = Modifier.fillMaxWidth().weight(1f)) {
             itemsIndexed(player.queue) { index, entry ->
                 val current = index == player.currentIndex
+                var menu by remember { mutableStateOf(false) }
                 Row(
                     Modifier.fillMaxWidth()
                         .clickable { player.jumpTo(index) }
                         .background(
-                            if (current) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f)
-                            else MaterialTheme.colorScheme.surfaceContainer
+                            if (current) MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)
+                            else Color.Transparent
                         )
-                        .padding(start = 20.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+                        .padding(start = 16.dp, end = 0.dp, top = 6.dp, bottom = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    if (current) {
-                        Icon(Icons.Rounded.GraphicEq, null, tint = MaterialTheme.colorScheme.primary)
-                        Spacer(Modifier.width(10.dp))
-                    }
+                    Artwork(entry.uri, Modifier.size(52.dp), corner = 10.dp)
+                    Spacer(Modifier.width(14.dp))
                     Column(Modifier.weight(1f)) {
                         Text(entry.title, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            style = MaterialTheme.typography.titleMedium,
                             color = if (current) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
                             fontWeight = if (current) FontWeight.SemiBold else FontWeight.Normal)
-                        Text(entry.subtitle, maxLines = 1, style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(entry.subtitle, maxLines = 1, style = MaterialTheme.typography.bodyMedium,
+                            color = if (current) MaterialTheme.colorScheme.primary.copy(alpha = 0.8f) else MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    IconButton(onClick = { player.moveInQueue(index, index - 1) }, enabled = index > 0) {
-                        Icon(Icons.Rounded.KeyboardArrowUp, "Monter")
-                    }
-                    IconButton(onClick = { player.moveInQueue(index, index + 1) },
-                        enabled = index < player.queue.lastIndex) {
-                        Icon(Icons.Rounded.KeyboardArrowDown, "Descendre")
-                    }
-                    IconButton(onClick = { player.removeFromQueue(index) }) {
-                        Icon(Icons.Rounded.Close, "Retirer", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (current) Icon(Icons.Rounded.GraphicEq, null, tint = MaterialTheme.colorScheme.primary)
+                    androidx.compose.foundation.layout.Box {
+                        IconButton(onClick = { menu = true }) {
+                            Icon(Icons.Rounded.MoreVert, "Options", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                            DropdownMenuItem(text = { Text("Monter") }, leadingIcon = { Icon(Icons.Rounded.KeyboardArrowUp, null) },
+                                enabled = index > 0, onClick = { menu = false; player.moveInQueue(index, index - 1) })
+                            DropdownMenuItem(text = { Text("Descendre") }, leadingIcon = { Icon(Icons.Rounded.KeyboardArrowDown, null) },
+                                enabled = index < player.queue.lastIndex, onClick = { menu = false; player.moveInQueue(index, index + 1) })
+                            DropdownMenuItem(text = { Text("Retirer de la file") }, leadingIcon = { Icon(Icons.Rounded.Close, null) },
+                                onClick = { menu = false; player.removeFromQueue(index) })
+                        }
                     }
                 }
             }
         }
     }
-
     if (saving) {
         NameDialog("Enregistrer la file comme liste", "", onDismiss = { saving = false }) { name ->
             PlaylistRepository.create(name, PlaylistKind.AUDIO, player.queue.mapNotNull { it.mediaId.toLongOrNull() })
