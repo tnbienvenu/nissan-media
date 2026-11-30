@@ -2,6 +2,7 @@ package com.exemple.lecteuraudio
 
 import android.content.Context
 import android.content.Intent
+import kotlinx.coroutines.launch
 import android.view.KeyEvent
 import androidx.core.content.IntentCompat
 import androidx.annotation.OptIn
@@ -43,6 +44,7 @@ class PlaybackService : MediaSessionService() {
     override fun onCreate() {
         super.onCreate()
         EqualizerSettings.init(this)
+        com.exemple.lecteuraudio.audio.SoundSettings.init(this)
         LoudnessSettings.init(this)
         LoudnessStore.init(this)
         LoudnessAnalyzer.init(this)
@@ -112,7 +114,16 @@ class PlaybackService : MediaSessionService() {
             .build()
 
         broadcastReceiver = MediaKeys.registerBroadcasts(this) { a -> mediaSession?.player?.let { perform(it, a) } }
+
+        // Tempo réglé dans l'écran Son
+        serviceScope.launch {
+            com.exemple.lecteuraudio.audio.SoundSettings.state.collect { s ->
+                if (player.playbackParameters.speed != s.tempo) player.setPlaybackSpeed(s.tempo)
+            }
+        }
     }
+
+    private val serviceScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Main)
 
     private var broadcastReceiver: android.content.BroadcastReceiver? = null
 
@@ -144,6 +155,7 @@ class PlaybackService : MediaSessionService() {
     }
 
     override fun onDestroy() {
+        serviceScope.coroutineContext[kotlinx.coroutines.Job]?.cancel()
         broadcastReceiver?.let { runCatching { unregisterReceiver(it) } }
         broadcastReceiver = null
         mediaSession?.run {

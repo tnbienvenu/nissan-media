@@ -52,8 +52,10 @@ suspend fun loadArtwork(context: Context, uri: Uri?, sizePx: Int): ImageBitmap? 
     val key = "$uri@$sizePx@${CoverStore.version.value}"
     artCache.get(key)?.let { return it.bitmap }
     val bmp = withContext(Dispatchers.IO) {
+        // 0. Image locale directe (pochette d'une liste de lecture)
+        (if (uri.scheme == "file") uri.path?.let { decodeFile(java.io.File(it), sizePx) } else null)
         // 1. Pochette choisie par l'utilisateur (titre, album ou dossier)
-        CoverStore.customFor(uri)?.let { f -> decodeFile(f, sizePx) }
+        ?: CoverStore.customFor(uri)?.let { f -> decodeFile(f, sizePx) }
             // 2. Miniature Android (pochette intégrée, mise en cache par le système)
             ?: (if (Build.VERSION.SDK_INT >= 29) runCatching {
                 context.contentResolver.loadThumbnail(uri, Size(sizePx, sizePx), null)

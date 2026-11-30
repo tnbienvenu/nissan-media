@@ -18,7 +18,7 @@ import java.util.concurrent.ConcurrentHashMap
  * les fichiers audio ne sont jamais modifiés.
  */
 object CoverStore {
-    enum class Scope { TRACK, ALBUM, FOLDER }
+    enum class Scope { TRACK, ALBUM, FOLDER, PLAYLIST }
 
     private var dir: File? = null
     private class Info(val albumId: Long, val folderPath: String)
@@ -41,6 +41,7 @@ object CoverStore {
         Scope.TRACK -> t.uri.toString()
         Scope.ALBUM -> t.albumId.toString()
         Scope.FOLDER -> t.path.substringBeforeLast('/', t.folder)
+        Scope.PLAYLIST -> t.uri.toString()
     }
 
     private fun file(scope: Scope, key: String): File? {
@@ -60,6 +61,9 @@ object CoverStore {
 
     /** Dossier du fichier, s'il est connu. */
     fun folderOf(uri: Uri): String? = index[uri.toString()]?.folderPath?.takeIf { it.startsWith("/") }
+
+    /** Image enregistrée pour ce titre, album, dossier ou liste (null s'il n'y en a pas). */
+    fun fileFor(scope: Scope, key: String): File? = file(scope, key)?.takeIf { it.exists() }
 
     fun has(scope: Scope, key: String) = file(scope, key)?.exists() == true
 

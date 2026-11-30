@@ -14,7 +14,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
@@ -143,40 +145,22 @@ fun PlaylistsSection(
                     modifier = Modifier.padding(24.dp),
                 )
             }
-            LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 96.dp)) {
+            LazyVerticalGrid(
+                columns = GridCells.Adaptive(150.dp),
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(start = 10.dp, end = 10.dp, top = 4.dp, bottom = 96.dp),
+            ) {
                 items(lists, key = { it.id }) { p ->
                     val firstUri = if (p.kind == PlaylistKind.AUDIO)
                         p.itemIds.firstNotNullOfOrNull { tracksById[it] }?.uri
                     else p.itemIds.firstNotNullOfOrNull { videosById[it] }?.uri
-                    Row(
-                        Modifier.fillMaxWidth().clickable { openId = p.id }.padding(horizontal = 16.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Artwork(
-                            firstUri, Modifier.size(60.dp),
-                            placeholder = if (p.kind == PlaylistKind.AUDIO) Icons.AutoMirrored.Rounded.QueueMusic else Icons.Rounded.Movie,
-                        )
-                        Spacer(Modifier.width(14.dp))
-                        Column(Modifier.weight(1f)) {
-                            Text(p.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text("${p.itemIds.size} éléments", style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                        IconButton(onClick = { playPlaylist(p) }) {
-                            Icon(Icons.Rounded.PlayArrow, "Lire", tint = MaterialTheme.colorScheme.primary)
-                        }
-                        Box {
-                            var menu by remember { mutableStateOf(false) }
-                            IconButton(onClick = { menu = true }) {
-                                Icon(Icons.Rounded.MoreVert, "Options", tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
-                            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                                DropdownMenuItem(text = { Text("Ouvrir et modifier") }, onClick = { menu = false; openId = p.id })
-                                DropdownMenuItem(text = { Text("Renommer") }, onClick = { menu = false; renamingList = p })
-                                DropdownMenuItem(text = { Text("Supprimer la liste") }, onClick = { menu = false; deletingList = p })
-                            }
-                        }
-                    }
+                    PlaylistCard(
+                        p, firstUri,
+                        onOpen = { openId = p.id },
+                        onPlay = { playPlaylist(p) },
+                        onRename = { renamingList = p },
+                        onDelete = { deletingList = p },
+                    )
                 }
             }
         }

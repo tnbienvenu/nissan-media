@@ -2,6 +2,10 @@ package com.exemple.lecteuraudio.ui
 
 import android.net.Uri
 import android.widget.Toast
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
+import com.exemple.lecteuraudio.data.Duplicates
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -102,7 +106,8 @@ private val VIDEO_SORTS = listOf(
     SortOption("Dossier", "dossier"),
 )
 
-/** Écran d'une liste de lecture : lecture, ajout, tri, modification. */
+/** Écran d'une liste de lecture : lecture, ajout, tri, modification, sélection. */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun PlaylistEditor(
     p: Playlist,
@@ -124,6 +129,10 @@ fun PlaylistEditor(
     var clearing by remember { mutableStateOf(false) }
     var sortMenu by remember { mutableStateOf(false) }
     var headerMenu by remember { mutableStateOf(false) }
+    // Mode Sélection (appui long) : positions sélectionnées dans la liste
+    var selected by remember(p.itemIds) { mutableStateOf<Set<Int>>(emptySet()) }
+    val selecting = selected.isNotEmpty()
+    BackHandler(enabled = selecting) { selected = emptySet() }
 
     val items: List<Item?> = p.itemIds.map { id ->
         if (isAudio) tracksById[id]?.toItem() else videosById[id]?.toItem()
@@ -174,6 +183,20 @@ fun PlaylistEditor(
                 IconButton(onClick = { headerMenu = true }) { Icon(Icons.Rounded.MoreVert, "Options") }
                 DropdownMenu(expanded = headerMenu, onDismissRequest = { headerMenu = false }) {
                     DropdownMenuItem(text = { Text("Renommer la liste") }, onClick = { headerMenu = false; renaming = true })
+                    DropdownMenuItem(text = { Text("Effacer les doublons") }, enabled = p.itemIds.size > 1, onClick = {
+                        headerMenu = false
+                        val seen = HashSet<String>()
+                        val kept = p.itemIds.filterIndexed { i, id ->
+                            val it = items[i]
+                            val key = if (it == null) "id:$id"
+                                else Duplicates.key(it.title, (it.sortKeys["duree"] as? Long) ?: 0L)
+                            seen.add(key)
+                        }
+                        val removed = p.itemIds.size - kept.size
+                        if (removed > 0) PlaylistRepository.setItems(p.id, kept)
+                        Toast.makeText(context, if (removed == 0) "Aucun doublon" else "$removed doublon${if (removed > 1) "s" else ""} retiré${if (removed > 1) "s" else ""}",
+                            Toast.LENGTH_SHORT).show()
+                    })
                     DropdownMenuItem(text = { Text("Vider la liste") }, enabled = p.itemIds.isNotEmpty(),
                         onClick = { headerMenu = false; clearing = true })
                     DropdownMenuItem(text = { Text("Supprimer la liste") }, onClick = { headerMenu = false; deleting = true })
@@ -239,15 +262,25 @@ fun PlaylistEditor(
             }
         }
 
-        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 16.dp)) {
+        Box(Modifier.fillMaxSize()) {
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = if (selecting) 120.dp else 16.dp)) {
             itemsIndexed(p.itemIds) { index, id ->
                 val item = items[index]
                 Row(
                     Modifier.fillMaxWidth()
-                        .clickable(enabled = item != null && !editing) { playFrom(index) }
-                        .padding(start = 16.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
+                        .combinedClickable(
+                            enabled = !editing,
+                            onClick = { if (selecting) selected = selected.toggle(index) else if (item != null) playFrom(index) },
+                            onLongClick = { selected = selected.toggle(index) },
+                        )
+                        .background(
+                            if (index in selected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f)
+                            else MaterialTheme.colorScheme.background
+                        )
+                        .padding(start = if (selecting) 4.dp else 16.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
+                    if (selecting) Checkbox(checked = index in selected, onCheckedChange = { selected = selected.toggle(index) })
                     if (editing) {
                         Text("${index + 1}", style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.width(28.dp))
@@ -275,7 +308,7 @@ fun PlaylistEditor(
                         IconButton(onClick = { PlaylistRepository.removeAt(p.id, index) }) {
                             Icon(Icons.Rounded.Close, "Retirer", tint = MaterialTheme.colorScheme.error)
                         }
-                    } else {
+                    } else if (!selecting) {
                         ItemMenu(
                             onTop = { PlaylistRepository.move(p.id, index, 0) },
                             canTop = index > 0,
@@ -284,6 +317,33 @@ fun PlaylistEditor(
                     }
                 }
             }
+        }
+        if (selecting) {
+            val order = selected.sorted()
+            SelectionBar(
+                count = selected.size, total = p.itemIds.size,
+                onToggleAll = { selected = if (selected.size == p.itemIds.size) emptySet() else p.itemIds.indices.toSet() },
+                actions = listOf(
+                    SelectionAction("Lire", Icons.Rounded.PlayArrow) {
+                        if (isAudio) player.play(order.mapNotNull { tracksById[p.itemIds[it]] }, 0)
+                        else order.mapNotNull { videosById[p.itemIds[it]] }.takeIf { it.isNotEmpty() }?.let { onPlayVideos(it, 0) }
+                        selected = emptySet()
+                    },
+                    SelectionAction("En tête", Icons.Rounded.VerticalAlignTop) {
+                        val top = order.map { p.itemIds[it] }
+                        val rest = p.itemIds.filterIndexed { i, _ -> i !in selected }
+                        PlaylistRepository.setItems(p.id, top + rest)
+                        selected = emptySet()
+                    },
+                    SelectionAction("Retirer", Icons.Rounded.Close) {
+                        PlaylistRepository.setItems(p.id, p.itemIds.filterIndexed { i, _ -> i !in selected })
+                        selected = emptySet()
+                    },
+                ),
+                onClose = { selected = emptySet() },
+                modifier = Modifier.align(Alignment.BottomCenter),
+            )
+        }
         }
     }
 
