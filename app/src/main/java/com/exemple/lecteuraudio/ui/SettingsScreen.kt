@@ -41,6 +41,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.exemple.lecteuraudio.data.Track
+import com.exemple.lecteuraudio.MediaKeys
+import androidx.compose.ui.text.font.FontFamily
 import com.exemple.lecteuraudio.loudness.GainSource
 import com.exemple.lecteuraudio.loudness.NormMode
 import com.exemple.lecteuraudio.normalization.LoudnessAnalyzer
@@ -173,6 +175,27 @@ fun SettingsScreen(tracks: List<Track>, onBack: () -> Unit) {
                 Text("Dernière analyse : ${progress.done} / ${progress.total}",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
+        }
+
+        // Diagnostic des commandes du volant
+        val keyLog by MediaKeys.log.collectAsStateWithLifecycle()
+        HorizontalDivider(Modifier.padding(vertical = 12.dp))
+        Text("COMMANDES DU VOLANT", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+        Spacer(Modifier.height(6.dp))
+        Text(
+            "Suivant, précédent et lecture/pause sont reconnus sous toutes leurs formes (touches média, " +
+                "touches de saut, avance rapide, commandes d'autoradio). Pour vérifier : lance un titre, " +
+                "appuie sur les touches du volant, puis reviens ici : chaque commande reçue s'affiche ci-dessous.",
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(Modifier.height(8.dp))
+        if (keyLog.isEmpty()) {
+            Text("Aucune commande reçue pour l'instant.", style = MaterialTheme.typography.bodySmall)
+        } else {
+            keyLog.take(15).forEach { line ->
+                Text(line, style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace)
+            }
+            OutlinedButton(onClick = { MediaKeys.clearLog() }, modifier = Modifier.padding(top = 6.dp)) { Text("EFFACER") }
         }
 
         status?.let {

@@ -10,6 +10,17 @@ data class ReleaseNote(val version: String, val date: String, val notes: List<St
 object ReleaseNotes {
     val all = listOf(
         ReleaseNote(
+            "1.10", "30/11/2026", listOf(
+                "Touches suivant / précédent du volant : reconnues sous toutes leurs formes (touches média, de saut, " +
+                    "d'avance rapide, commandes d'autoradio), application ouverte, en arrière-plan ou pendant une vidéo.",
+                "Paramètres : journal des commandes du volant reçues, pour diagnostiquer un boîtier.",
+                "Aigus : réglage recentré sur 5 kHz (au lieu de 10 kHz), nettement plus audible.",
+                "Anti-saturation de l'égaliseur plus juste : relever les aigus ne baisse plus tout le volume.",
+                "Lecteur vidéo : la luminosité assombrit aussi l'image quand l'appareil ignore le réglage d'écran (AI Box) ; " +
+                    "le volume passe par le lecteur quand le volume système est bloqué.",
+            )
+        ),
+        ReleaseNote(
             "1.9", "29/11/2026", listOf(
                 "Pochette affichée en grand sur l'écran de lecture (le visualiseur s'active avec son bouton).",
                 "Recherche de pochette complète : image intégrée au fichier, miniature Android, puis image du dossier (cover.jpg, folder.jpg…).",

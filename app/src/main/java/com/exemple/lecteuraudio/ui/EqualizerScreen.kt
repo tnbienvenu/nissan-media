@@ -127,7 +127,7 @@ fun EqualizerScreen(onBack: () -> Unit) {
 
         Knob("PRÉAMPLI", s.preampDb, s.enabled) { v -> EqualizerSettings.update { it.copy(preampDb = half(v)) } }
         Knob("BASSES", s.bassDb, s.enabled) { v -> EqualizerSettings.update { it.copy(bassDb = half(v)) } }
-        Knob("AIGUS", s.trebleDb, s.enabled) { v -> EqualizerSettings.update { it.copy(trebleDb = half(v)) } }
+        Knob("AIGUS 5k", s.trebleDb, s.enabled) { v -> EqualizerSettings.update { it.copy(trebleDb = half(v)) } }
 
         Spacer(Modifier.height(8.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {

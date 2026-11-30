@@ -46,6 +46,14 @@ import com.exemple.lecteuraudio.normalization.LoudnessSettings
 import com.exemple.lecteuraudio.normalization.LoudnessStore
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
+/** Touches journalisées en plus des touches média (volume, flèches du boîtier). */
+private val DIAG_KEYS = setOf(
+    android.view.KeyEvent.KEYCODE_VOLUME_UP, android.view.KeyEvent.KEYCODE_VOLUME_DOWN,
+    android.view.KeyEvent.KEYCODE_DPAD_LEFT, android.view.KeyEvent.KEYCODE_DPAD_RIGHT,
+    android.view.KeyEvent.KEYCODE_DPAD_UP, android.view.KeyEvent.KEYCODE_DPAD_DOWN,
+    android.view.KeyEvent.KEYCODE_ENTER, android.view.KeyEvent.KEYCODE_DPAD_CENTER,
+)
+
 private enum class Screen { HOME, NOW_PLAYING, EQUALIZER, SETTINGS, ABOUT }
 
 class MainActivity : ComponentActivity() {
@@ -70,6 +78,24 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         player.connect(this)
+    }
+
+    /** Touches du volant reçues quand l'application est au premier plan. */
+    override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean {
+        val action = MediaKeys.actionFor(event.keyCode)
+        if (action != null || event.keyCode in DIAG_KEYS) MediaKeys.record("Écran principal", MediaKeys.describe(event))
+        val c = player.controller
+        if (action != null && c != null) {
+            if (event.action == android.view.KeyEvent.ACTION_DOWN && event.repeatCount == 0) when (action) {
+                MediaKeys.Action.NEXT -> c.seekToNext()
+                MediaKeys.Action.PREVIOUS -> c.seekToPrevious()
+                MediaKeys.Action.PLAY_PAUSE -> if (c.isPlaying) c.pause() else c.play()
+                MediaKeys.Action.PLAY -> c.play()
+                MediaKeys.Action.PAUSE -> c.pause()
+            }
+            return true
+        }
+        return super.dispatchKeyEvent(event)
     }
 
     override fun onStop() {

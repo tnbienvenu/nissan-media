@@ -106,6 +106,10 @@ class VideoPlayerActivity : ComponentActivity() {
     private lateinit var brightnessIndicator: LevelIndicator
     private lateinit var volumeIndicator: LevelIndicator
     private lateinit var audio: AudioManager
+    /** Voile sombre : assombrit l'image même quand l'appareil ignore la luminosité (AI Box, écran déporté). */
+    private lateinit var dimView: View
+    /** Passe au volume du lecteur si l'appareil ignore le volume système. */
+    private var softwareVolume = false
 
     // État lu par les panneaux Compose
     private var panel by mutableStateOf(Panel.NONE)
@@ -144,6 +148,12 @@ class VideoPlayerActivity : ComponentActivity() {
         savedPosition = savedInstanceState?.getLong("position", C.TIME_UNSET) ?: C.TIME_UNSET
         brightness = savedInstanceState?.getFloat("brightness", -1f) ?: -1f
         if (brightness >= 0f) window.attributes = window.attributes.also { it.screenBrightness = brightness }
+        dimView = View(this).apply {
+            setBackgroundColor(Color.BLACK)
+            alpha = if (brightness >= 0f) dimFor(brightness) else 0f
+            isClickable = false
+            isFocusable = false
+        }
 
         playerView = PlayerView(this).apply {
             setBackgroundColor(Color.BLACK)
@@ -218,6 +228,7 @@ class VideoPlayerActivity : ComponentActivity() {
         val root = FrameLayout(this).apply {
             setBackgroundColor(Color.BLACK)
             addView(gestureLayer, FrameLayout.LayoutParams(-1, -1))
+            addView(dimView, FrameLayout.LayoutParams(-1, -1))
             addView(brightnessIndicator, FrameLayout.LayoutParams(dp(64), dp(220), Gravity.START or Gravity.CENTER_VERTICAL)
                 .apply { leftMargin = dp(40) })
             addView(volumeIndicator, FrameLayout.LayoutParams(dp(64), dp(220), Gravity.END or Gravity.CENTER_VERTICAL)
@@ -260,6 +271,27 @@ class VideoPlayerActivity : ComponentActivity() {
         outState.putInt("index", savedIndex)
         outState.putLong("position", savedPosition)
         outState.putFloat("brightness", brightness)
+    }
+
+    /** Touches du volant pendant une vidéo : vidéo suivante / précédente, lecture / pause. */
+    override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean {
+        val action = MediaKeys.actionFor(event.keyCode)
+        if (action != null) {
+            MediaKeys.record("Vidéo", MediaKeys.describe(event))
+            val p = player
+            if (p != null) {
+                if (event.action == android.view.KeyEvent.ACTION_DOWN && event.repeatCount == 0) when (action) {
+                    MediaKeys.Action.NEXT -> if (p.hasNextMediaItem()) jumpTo(p.nextMediaItemIndex)
+                    MediaKeys.Action.PREVIOUS -> if (p.currentPosition > 5_000 || !p.hasPreviousMediaItem()) p.seekTo(0)
+                        else jumpTo(p.previousMediaItemIndex)
+                    MediaKeys.Action.PLAY_PAUSE -> if (p.isPlaying) p.pause() else p.play()
+                    MediaKeys.Action.PLAY -> p.play()
+                    MediaKeys.Action.PAUSE -> p.pause()
+                }
+                return true
+            }
+        }
+        return super.dispatchKeyEvent(event)
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {
@@ -466,8 +498,12 @@ class VideoPlayerActivity : ComponentActivity() {
         if (brightness < 0f) brightness = currentBrightness()
         brightness = (brightness + delta).coerceIn(0.01f, 1f)
         window.attributes = window.attributes.also { it.screenBrightness = brightness }
+        dimView.alpha = dimFor(brightness)
         brightnessIndicator.show(brightness)
     }
+
+    /** Assombrissement logiciel complémentaire (efficace même sans réglage matériel de l'écran). */
+    private fun dimFor(b: Float) = ((1f - b) * 0.75f).coerceIn(0f, 0.75f)
 
     private fun currentBrightness(): Float {
         val w = window.attributes.screenBrightness
@@ -479,7 +515,7 @@ class VideoPlayerActivity : ComponentActivity() {
 
     private fun adjustVolume(delta: Float) {
         val p = player
-        if (audio.isVolumeFixed) {
+        if (audio.isVolumeFixed || softwareVolume) {
             // Appareil à volume fixe (certains autoradios) : on règle le volume du lecteur
             val v = ((p?.volume ?: 1f) + delta).coerceIn(0f, 1f)
             p?.volume = v
@@ -492,6 +528,11 @@ class VideoPlayerActivity : ComponentActivity() {
         val idx = volumeLevel.roundToInt()
         if (idx != audio.getStreamVolume(AudioManager.STREAM_MUSIC)) {
             runCatching { audio.setStreamVolume(AudioManager.STREAM_MUSIC, idx, 0) }
+            // L'appareil a refusé le changement (boîtier relié à la voiture) : volume du lecteur
+            if (audio.getStreamVolume(AudioManager.STREAM_MUSIC) != idx) {
+                softwareVolume = true
+                MediaKeys.record("Vidéo", "volume système ignoré : réglage par le lecteur")
+            }
         }
         volumeIndicator.show(idx / max.toFloat())
     }
