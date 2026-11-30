@@ -40,6 +40,7 @@ import com.exemple.lecteuraudio.ui.NowPlayingScreen
 import com.exemple.lecteuraudio.ui.PlayerConnection
 import com.exemple.lecteuraudio.ui.SettingsScreen
 import com.exemple.lecteuraudio.ui.AboutScreen
+import com.exemple.lecteuraudio.ui.TrackGroupScreen
 import com.exemple.lecteuraudio.data.CoverStore
 import com.exemple.lecteuraudio.normalization.LoudnessAnalyzer
 import com.exemple.lecteuraudio.normalization.LoudnessSettings
@@ -54,7 +55,7 @@ private val DIAG_KEYS = setOf(
     android.view.KeyEvent.KEYCODE_ENTER, android.view.KeyEvent.KEYCODE_DPAD_CENTER,
 )
 
-private enum class Screen { HOME, NOW_PLAYING, EQUALIZER, SETTINGS, ABOUT }
+private enum class Screen { HOME, NOW_PLAYING, EQUALIZER, SETTINGS, ABOUT, GROUP }
 
 class MainActivity : ComponentActivity() {
 
@@ -67,11 +68,13 @@ class MainActivity : ComponentActivity() {
         )
         super.onCreate(savedInstanceState)
         EqualizerSettings.init(this)
+        com.exemple.lecteuraudio.audio.SoundSettings.init(this)
         PlaylistRepository.init(this)
         LoudnessSettings.init(this)
         LoudnessStore.init(this)
         LoudnessAnalyzer.init(this)
         CoverStore.init(this)
+        com.exemple.lecteuraudio.data.LibrarySettings.init(this)
         setContent { LecteurTheme { App(player) } }
     }
 
@@ -112,6 +115,7 @@ private fun App(player: PlayerConnection, vm: LibraryViewModel = viewModel()) {
     val context = LocalContext.current
     var screen by rememberSaveable { mutableStateOf(Screen.HOME) }
     var beforeEq by rememberSaveable { mutableStateOf(Screen.HOME) }
+    var shownGroup by remember { mutableStateOf<com.exemple.lecteuraudio.ui.TrackGroup?>(null) }
 
     val audioPermission = if (Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_AUDIO
                           else Manifest.permission.READ_EXTERNAL_STORAGE
@@ -157,7 +161,18 @@ private fun App(player: PlayerConnection, vm: LibraryViewModel = viewModel()) {
                 BackHandler { screen = Screen.HOME }
                 val tracks by vm.tracks.collectAsStateWithLifecycle()
                 val current = tracks.find { it.id.toString() == player.currentMediaId }
-                NowPlayingScreen(player, current, onBack = { screen = Screen.HOME }, onOpenEqualizer = openEq)
+                NowPlayingScreen(
+                    player, current, onBack = { screen = Screen.HOME }, onOpenEqualizer = openEq,
+                    allTracks = tracks,
+                    onShowGroup = { g -> shownGroup = g; screen = Screen.GROUP },
+                    onLibraryChanged = { vm.load() },
+                )
+            }
+            Screen.GROUP -> {
+                val g = shownGroup
+                BackHandler { screen = Screen.NOW_PLAYING }
+                if (g == null) screen = Screen.NOW_PLAYING
+                else TrackGroupScreen(g, player, onBack = { screen = Screen.NOW_PLAYING })
             }
             Screen.EQUALIZER -> {
                 BackHandler { screen = beforeEq }

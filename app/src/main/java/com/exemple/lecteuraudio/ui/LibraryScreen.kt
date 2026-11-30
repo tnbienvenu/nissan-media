@@ -1,6 +1,12 @@
 package com.exemple.lecteuraudio.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material3.Checkbox
+import com.exemple.lecteuraudio.data.Duplicates
+import com.exemple.lecteuraudio.data.LibrarySettings
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -77,7 +83,12 @@ fun MusicSection(
     player: PlayerConnection,
     onAddToPlaylist: (AddRequest) -> Unit,
 ) {
-    val tracks by vm.tracks.collectAsStateWithLifecycle()
+    val allTracks by vm.tracks.collectAsStateWithLifecycle()
+    val libSettings by LibrarySettings.state.collectAsStateWithLifecycle()
+    // Doublons (même titre, même durée) masqués si l'option est active
+    val tracks = remember(allTracks, libSettings.hideDuplicates) {
+        if (libSettings.hideDuplicates) Duplicates.filter(allTracks) else allTracks
+    }
     val loading by vm.loading.collectAsStateWithLifecycle()
     var tab by rememberSaveable { mutableStateOf(LibTab.TITRES) }
     var openGroup by remember { mutableStateOf<TrackGroup?>(null) }
@@ -171,6 +182,7 @@ private fun AllTracks(tracks: List<Track>, player: PlayerConnection, onAdd: (Lis
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun TrackList(
     tracks: List<Track>,
@@ -178,26 +190,53 @@ private fun TrackList(
     onAdd: (List<Track>) -> Unit,
     header: (@Composable () -> Unit)? = null,
 ) {
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 8.dp)) {
-        if (header != null) item { header() }
-        itemsIndexed(tracks, key = { _, t -> t.id }) { index, t ->
-            TrackRow(
-                t,
-                isCurrent = player.currentMediaId == t.id.toString(),
-                onClick = { player.play(tracks, index) },
-                onPlayNext = { player.playNext(listOf(t)) },
-                onEnqueue = { player.enqueue(listOf(t)) },
-                onAddToPlaylist = { onAdd(listOf(t)) },
+    // Mode Sélection : appui long sur un titre
+    var selected by remember(tracks) { mutableStateOf<Set<Long>>(emptySet()) }
+    val selecting = selected.isNotEmpty()
+    BackHandler(enabled = selecting) { selected = emptySet() }
+    fun chosen() = tracks.filter { it.id in selected }
+
+    Box(Modifier.fillMaxSize()) {
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = if (selecting) 120.dp else 8.dp)) {
+            if (header != null) item { header() }
+            itemsIndexed(tracks, key = { _, t -> t.id }) { index, t ->
+                TrackRow(
+                    t,
+                    isCurrent = player.currentMediaId == t.id.toString(),
+                    selected = if (selecting) t.id in selected else null,
+                    onClick = { if (selecting) selected = selected.toggle(t.id) else player.play(tracks, index) },
+                    onLongClick = { selected = selected.toggle(t.id) },
+                    onPlayNext = { player.playNext(listOf(t)) },
+                    onEnqueue = { player.enqueue(listOf(t)) },
+                    onAddToPlaylist = { onAdd(listOf(t)) },
+                )
+            }
+        }
+        if (selecting) {
+            SelectionBar(
+                count = selected.size, total = tracks.size,
+                onToggleAll = { selected = if (selected.size == tracks.size) emptySet() else tracks.map { it.id }.toSet() },
+                actions = listOf(
+                    SelectionAction("Lire", Icons.Rounded.PlayArrow) { player.play(chosen(), 0); selected = emptySet() },
+                    SelectionAction("Lire ensuite", Icons.Rounded.SkipNext) { player.playNext(chosen()); selected = emptySet() },
+                    SelectionAction("File d'attente", Icons.Rounded.Add) { player.enqueue(chosen()); selected = emptySet() },
+                    SelectionAction("Ajouter à une liste", Icons.AutoMirrored.Rounded.PlaylistAdd) { onAdd(chosen()); selected = emptySet() },
+                ),
+                onClose = { selected = emptySet() },
+                modifier = Modifier.align(Alignment.BottomCenter),
             )
         }
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun TrackRow(
     t: Track,
     isCurrent: Boolean,
+    selected: Boolean?,
     onClick: () -> Unit,
+    onLongClick: () -> Unit,
     onPlayNext: () -> Unit,
     onEnqueue: () -> Unit,
     onAddToPlaylist: () -> Unit,
@@ -206,11 +245,18 @@ private fun TrackRow(
     Row(
         Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .background(if (isCurrent) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f) else MaterialTheme.colorScheme.background)
-            .padding(start = 16.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
+            .background(
+                when {
+                    selected == true -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f)
+                    isCurrent -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f)
+                    else -> MaterialTheme.colorScheme.background
+                }
+            )
+            .padding(start = if (selected != null) 4.dp else 16.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        if (selected != null) Checkbox(checked = selected, onCheckedChange = { onClick() })
         Artwork(t.uri, Modifier.size(52.dp))
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
@@ -226,7 +272,7 @@ private fun TrackRow(
                 maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
         }
-        Box {
+        if (selected == null) Box {
             IconButton(onClick = { menu = true }) {
                 Icon(Icons.Rounded.MoreVert, "Options", tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }
@@ -262,6 +308,14 @@ private fun GroupList(groups: List<TrackGroup>, player: PlayerConnection, onOpen
             }
         }
     }
+}
+
+/** Écran d'un groupe de titres (artiste, album, dossier), ouvert depuis le lecteur. */
+@Composable
+fun TrackGroupScreen(group: TrackGroup, player: PlayerConnection, onBack: () -> Unit) {
+    var addRequest by remember { mutableStateOf<AddRequest?>(null) }
+    GroupDetail(group, player, onBack) { list -> addRequest = AddRequest(PlaylistKind.AUDIO, list.map { it.id }) }
+    addRequest?.let { AddToPlaylistDialog(it) { addRequest = null } }
 }
 
 @Composable

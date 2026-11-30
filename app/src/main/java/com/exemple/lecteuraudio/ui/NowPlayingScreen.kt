@@ -81,6 +81,9 @@ fun NowPlayingScreen(
     currentTrack: Track?,
     onBack: () -> Unit,
     onOpenEqualizer: () -> Unit,
+    allTracks: List<Track> = emptyList(),
+    onShowGroup: (TrackGroup) -> Unit = {},
+    onLibraryChanged: () -> Unit = {},
 ) {
     var showQueue by remember { mutableStateOf(false) }
     // Pochette en grand par défaut ; le visualiseur s'active avec son bouton
@@ -102,6 +105,7 @@ fun NowPlayingScreen(
                     )
                 }
                 CoverMenu(currentTrack)
+                TrackMenu(player, currentTrack, allTracks, onShowGroup, onLibraryChanged)
                 IconButton(onClick = { showQueue = true }) {
                     Icon(Icons.AutoMirrored.Rounded.QueueMusic, "File d'attente")
                 }

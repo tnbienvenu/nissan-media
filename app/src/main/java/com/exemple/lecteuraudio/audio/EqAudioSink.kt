@@ -25,7 +25,11 @@ import java.nio.ByteBuffer
  */
 @UnstableApi
 class EqAudioSink(context: Context, isVideo: Boolean = false) : ForwardingAudioSink(
-    DefaultAudioSink.Builder(context).setEnableFloatOutput(true).build()
+    DefaultAudioSink.Builder(context)
+        .setEnableFloatOutput(true)
+        // Tempo : étirement temporel fait par Android (hauteur conservée), compatible sortie flottante
+        .setEnableAudioTrackPlaybackParams(true)
+        .build()
 ) {
     private val eq = EqualizerAudioProcessor(isVideo)
     private var active = false

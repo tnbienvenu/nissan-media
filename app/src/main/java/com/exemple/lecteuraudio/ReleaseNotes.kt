@@ -8,7 +8,24 @@ data class ReleaseNote(val version: String, val date: String, val notes: List<St
  * À compléter à chaque nouvelle version.
  */
 object ReleaseNotes {
-    val all = listOf(
+    /** Numéro réservé à la version en cours : remplacé par le numéro réel de la compilation. */
+    private const val CURRENT = "*"
+
+    val all get() = raw.map { if (it.version == CURRENT) it.copy(version = BuildConfig.VERSION_NAME) else it }
+
+    private val raw = listOf(
+        ReleaseNote(
+            CURRENT, "30/11/2026", listOf(
+                "Son : nouvel écran à trois onglets (Égaliseur, Tonalité, Réverbération) avec boutons rotatifs.",
+                "Égaliseur : préampli en curseur vertical à côté des 10 bandes ; basses et aigus en boutons rotatifs.",
+                "Tonalité : balance, largeur stéréo, mode mono, tempo (0,5× à 2×, hauteur conservée), volume du lecteur.",
+                "Réverbération : 6 préréglages (Petite pièce, Salle, Grande salle, Cathédrale, Plaque, Voiture) et réglages fins.",
+                "Lecteur : menu ⋮ du titre (ajouter à une liste, infos/tags, paroles, titres de l'artiste, de l'album, du dossier, supprimer).",
+                "Paroles : lues dans le fichier ou un .lrc du même nom, ou importées ; défilement synchronisé, appui sur une ligne pour s'y rendre.",
+                "Bibliothèque : doublons masqués (réglable dans Paramètres) ; mode Sélection par appui long (lire, file d'attente, ajouter à une liste).",
+                "Listes de lecture : affichage en grille avec pochettes, pochette personnalisable, « Effacer les doublons », mode Sélection.",
+            )
+        ),
         ReleaseNote(
             "1.11", "30/11/2026", listOf(
                 "Nouvelle icône : cercle bleu et triangle de lecture blanc.",

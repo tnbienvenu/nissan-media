@@ -41,6 +41,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.exemple.lecteuraudio.data.Track
+import com.exemple.lecteuraudio.data.Duplicates
+import com.exemple.lecteuraudio.data.LibrarySettings
 import com.exemple.lecteuraudio.MediaKeys
 import androidx.compose.ui.text.font.FontFamily
 import com.exemple.lecteuraudio.loudness.GainSource
@@ -176,6 +178,18 @@ fun SettingsScreen(tracks: List<Track>, onBack: () -> Unit) {
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
+
+        // Bibliothèque
+        val lib by LibrarySettings.state.collectAsStateWithLifecycle()
+        HorizontalDivider(Modifier.padding(vertical = 12.dp))
+        Text("BIBLIOTHÈQUE", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+        val dup = remember(tracks) { Duplicates.count(tracks) }
+        SwitchRow(
+            "Masquer les doublons",
+            "Un même morceau présent dans plusieurs dossiers n'apparaît qu'une fois (même titre, même durée)." +
+                if (dup > 0) " $dup doublon${if (dup > 1) "s" else ""} détecté${if (dup > 1) "s" else ""}." else "",
+            lib.hideDuplicates,
+        ) { v -> LibrarySettings.update { it.copy(hideDuplicates = v) } }
 
         // Diagnostic des commandes du volant
         val keyLog by MediaKeys.log.collectAsStateWithLifecycle()

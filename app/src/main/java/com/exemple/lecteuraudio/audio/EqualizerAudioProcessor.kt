@@ -11,6 +11,7 @@ import com.exemple.lecteuraudio.loudness.NormMode
 import com.exemple.lecteuraudio.loudness.NormSettings
 import com.exemple.lecteuraudio.loudness.TagGains
 import com.exemple.lecteuraudio.loudness.TruePeakLimiter
+import com.exemple.lecteuraudio.dsp.Reverb
 import com.exemple.lecteuraudio.normalization.LoudnessAnalyzer
 import com.exemple.lecteuraudio.normalization.LoudnessSettings
 import com.exemple.lecteuraudio.normalization.LoudnessStore
@@ -26,7 +27,8 @@ import kotlin.math.pow
  *  1. Suppression des silences d'encodage (lecture sans blanc entre les pistes).
  *  2. Gain de normalisation de sonie (ITU-R BS.1770 / ReplayGain) + préampli de l'égaliseur.
  *  3. Égaliseur 10 bandes + basses + aigus (biquads en double précision).
- *  4. Limiteur True Peak à anticipation (−1 dBTP quand la normalisation agit).
+ *  4. Stéréo : mono, largeur, balance ; réverbération.
+ *  5. Limiteur True Peak à anticipation (−1 dBTP quand la normalisation agit).
  * Entrée en pleine résolution (16/24/32 bits ou flottant), sortie en flottant 32 bits.
  */
 @UnstableApi
@@ -69,6 +71,15 @@ class EqualizerAudioProcessor(private val isVideo: Boolean = false) : BaseAudioP
     // --- Limiteur ---
     private var limiter: TruePeakLimiter? = null
 
+    // --- Stéréo, réverbération, volume du lecteur ---
+    private var appliedSound: SoundSettings.State? = null
+    private var reverb: Reverb? = null
+    private var stereoActive = false
+    private var widthK = 1.0
+    private var balL = 1.0
+    private var balR = 1.0
+    private var reverbActive = false
+
     // --- Lecture sans blanc (côté entrée) ---
     private var skipFrames = 0
     private var trimEndFrames = 0
@@ -109,9 +120,19 @@ class EqualizerAudioProcessor(private val isVideo: Boolean = false) : BaseAudioP
         val eq = EqualizerSettings.current
         val ns = LoudnessSettings.current
         val version = LoudnessStore.currentVersion
+        val sound = SoundSettings.current
         if (eq === appliedEq && ns === appliedNorm && version == appliedVersion && !trackChanged &&
-            sampleRate == appliedRate && channels == appliedChannels
+            sound === appliedSound && sampleRate == appliedRate && channels == appliedChannels
         ) return
+
+        // Stéréo et réverbération
+        if (reverb == null || sampleRate != appliedRate) reverb = Reverb(sampleRate)
+        reverb?.set(sound.reverbSize, sound.reverbDamping, sound.reverbMix, sound.reverbWidth, sound.reverbPreDelayMs)
+        reverbActive = sound.reverbEnabled && channels <= 2
+        widthK = if (sound.mono) 0.0 else sound.width.toDouble()
+        balL = if (sound.balance > 0f) 1.0 - sound.balance else 1.0
+        balR = if (sound.balance < 0f) 1.0 + sound.balance else 1.0
+        stereoActive = channels == 2 && (widthK != 1.0 || balL != 1.0 || balR != 1.0)
 
         // Égaliseur
         if (eq !== appliedEq || sampleRate != appliedRate || channels != appliedChannels) {
@@ -149,17 +170,20 @@ class EqualizerAudioProcessor(private val isVideo: Boolean = false) : BaseAudioP
 
         // Gain total = normalisation + préampli de l'égaliseur (moins sa compensation automatique)
         val eqGainDb = if (eq.enabled) eq.preampDb - EqMath.headroomDb(eq, sampleRate) else 0.0
-        targetGain = 10.0.pow((decision.gainDb + eqGainDb) / 20.0)
+        // Volume du lecteur : courbe quadratique, proche de la perception (80 % ≈ −4 dB)
+        val vol = sound.volume.coerceIn(0f, 1f).toDouble()
+        targetGain = 10.0.pow((decision.gainDb + eqGainDb) / 20.0) * vol * vol
         if (snapGain) { curGain = targetGain; snapGain = false }
 
         val normActive = decision.source != GainSource.DISABLED && decision.source != GainSource.PENDING
         limiter?.ceiling = when {
             normActive -> NORM_CEILING
-            eq.enabled -> EQ_ONLY_CEILING
+            eq.enabled || reverbActive || stereoActive -> EQ_ONLY_CEILING
             else -> BYPASS_CEILING
         }
 
         appliedEq = eq
+        appliedSound = sound
         appliedNorm = ns
         appliedVersion = version
         appliedRate = sampleRate
@@ -228,7 +252,24 @@ class EqualizerAudioProcessor(private val isVideo: Boolean = false) : BaseAudioP
                 }
                 frame[channel] = x
             }
-            lim.process(frame) // 4. limiteur True Peak
+            if (stereoActive) {
+                val m = (frame[0] + frame[1]) * 0.5
+                val sd = (frame[0] - frame[1]) * 0.5 * widthK
+                frame[0] = (m + sd) * balL
+                frame[1] = (m - sd) * balR
+            }
+            if (reverbActive) {
+                val rv = reverb!!
+                if (ch == 2) {
+                    rv.process(frame[0], frame[1])
+                    frame[0] += rv.outL
+                    frame[1] += rv.outR
+                } else {
+                    rv.process(frame[0], frame[0])
+                    frame[0] += (rv.outL + rv.outR) * 0.5
+                }
+            }
+            lim.process(frame) // 5. limiteur True Peak
             var mono = 0.0
             for (channel in 0 until ch) {
                 val y = frame[channel].coerceIn(-1.0, 1.0)
@@ -271,6 +312,7 @@ class EqualizerAudioProcessor(private val isVideo: Boolean = false) : BaseAudioP
     override fun onFlush() {
         z.fill(0.0)
         limiter?.reset()
+        reverb?.clear()
         heldCount = 0
         snapGain = true
         trackChanged = true
@@ -286,6 +328,8 @@ class EqualizerAudioProcessor(private val isVideo: Boolean = false) : BaseAudioP
         z = DoubleArray(0)
         nFilters = 0
         limiter = null
+        reverb = null
+        appliedSound = null
         skipFrames = 0
         trimEndFrames = 0
         heldCount = 0

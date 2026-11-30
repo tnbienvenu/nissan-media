@@ -133,6 +133,7 @@ class VideoPlayerActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         EqualizerSettings.init(this)
+        com.exemple.lecteuraudio.audio.SoundSettings.init(this)
         PlaylistRepository.init(this)
         LoudnessSettings.init(this)
         LoudnessStore.init(this)
