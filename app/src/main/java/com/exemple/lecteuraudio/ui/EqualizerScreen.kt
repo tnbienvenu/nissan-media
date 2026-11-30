@@ -50,6 +50,11 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.material3.LocalContentColor
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.exemple.lecteuraudio.audio.EqMath
 import com.exemple.lecteuraudio.audio.EqualizerSettings
@@ -69,17 +74,23 @@ private val AMBER = Color(0xFFFFC21A)
 @Composable
 fun EqualizerScreen(onBack: () -> Unit) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
-    Column(Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 8.dp)) {
+    // Couleur de texte claire imposée : aucun libellé ne doit sortir noir sur fond noir
+    CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onBackground) {
+    Column(
+        Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)
+            .padding(horizontal = 12.dp, vertical = 8.dp)
+    ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Retour") }
+            IconButton(onClick = onBack) {
+                Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Retour", tint = MaterialTheme.colorScheme.onBackground)
+            }
             Row(
                 Modifier.weight(1f).clip(RoundedCornerShape(28.dp))
                     .background(MaterialTheme.colorScheme.surfaceContainer).padding(4.dp),
-                horizontalArrangement = Arrangement.SpaceEvenly,
             ) {
-                TabIcon(Icons.Rounded.Tune, "Égaliseur", tab == 0) { tab = 0 }
-                TabIcon(Icons.Rounded.Speed, "Tonalité", tab == 1) { tab = 1 }
-                TabIcon(Icons.Rounded.SurroundSound, "Réverbération", tab == 2) { tab = 2 }
+                TabIcon(Icons.Rounded.Tune, "Égaliseur", tab == 0, Modifier.weight(1f)) { tab = 0 }
+                TabIcon(Icons.Rounded.Speed, "Tonalité", tab == 1, Modifier.weight(1f)) { tab = 1 }
+                TabIcon(Icons.Rounded.SurroundSound, "Réverb", tab == 2, Modifier.weight(1f)) { tab = 2 }
             }
         }
         Spacer(Modifier.height(8.dp))
@@ -91,18 +102,20 @@ fun EqualizerScreen(onBack: () -> Unit) {
             }
         }
     }
+    }
 }
 
 @Composable
-private fun TabIcon(icon: ImageVector, label: String, selected: Boolean, onClick: () -> Unit) {
+private fun TabIcon(icon: ImageVector, label: String, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
     Column(
-        Modifier.clip(RoundedCornerShape(22.dp))
+        modifier.clip(RoundedCornerShape(22.dp))
             .background(if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent)
-            .clickable(onClick = onClick).padding(horizontal = 18.dp, vertical = 6.dp),
+            .clickable(onClick = onClick).padding(horizontal = 4.dp, vertical = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Icon(icon, label, tint = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(label.uppercase(), style = MaterialTheme.typography.labelSmall,
+        Text(label.uppercase(), style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.5.sp),
+            maxLines = 1, softWrap = false, overflow = TextOverflow.Clip,
             color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
@@ -126,7 +139,7 @@ private fun EqualizerTab() {
         // Raccourci : normalisation du volume (aussi accessible depuis le lecteur vidéo)
         Row(Modifier.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("NORMALISATION DU VOLUME", style = MaterialTheme.typography.labelMedium)
+                Text("NORMALISATION DU VOLUME", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurface)
                 Text(
                     if (norm.enabled) "Cible ${formatLufs(norm.targetLufs)} · " +
                         (if (norm.mode == NormMode.TRACK) "par chanson" else "par album") + " · limiteur −1 dBTP"
@@ -150,8 +163,10 @@ private fun EqualizerTab() {
                     valueRange = -EqualizerSettings.MAX_DB..EqualizerSettings.MAX_DB,
                     modifier = Modifier.fillMaxWidth().height(230.dp),
                 )
-                Text("Préamp", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold)
-                Text(fr1(s.preampDb), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("PRÉ", style = BandLabel, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1, softWrap = false)
+                Text(frShort(s.preampDb), style = BandLabel, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1, softWrap = false)
             }
             Spacer(Modifier.width(4.dp))
             EqualizerSettings.FREQUENCIES.forEachIndexed { i, f ->
@@ -162,8 +177,10 @@ private fun EqualizerTab() {
                         valueRange = -EqualizerSettings.MAX_DB..EqualizerSettings.MAX_DB,
                         modifier = Modifier.fillMaxWidth().height(242.dp),
                     )
-                    Text(formatFreq(f), style = MaterialTheme.typography.labelSmall)
-                    Text(fr1(s.bands[i]), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(formatFreq(f), style = BandLabel, color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1, softWrap = false, overflow = TextOverflow.Visible)
+                    Text(frShort(s.bands[i]), style = BandLabel, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1, softWrap = false, overflow = TextOverflow.Visible)
                 }
             }
         }
@@ -205,7 +222,7 @@ private fun EqualizerTab() {
         Spacer(Modifier.height(12.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("ANTI-SATURATION AUTO", style = MaterialTheme.typography.labelMedium)
+                Text("ANTI-SATURATION AUTO", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurface)
                 val comp = EqMath.headroomDb(s, 48000)
                 Text(
                     when {
@@ -403,6 +420,16 @@ private fun balanceText(b: Float): String = when {
     abs(b) < 0.01f -> "Centre"
     b < 0 -> "Gauche ${(-b * 100).roundToInt()} %"
     else -> "Droite ${(b * 100).roundToInt()} %"
+}
+
+/** Petits libellés des bandes : tiennent sur une ligne même sur un écran étroit. */
+private val BandLabel = TextStyle(fontSize = 10.sp, letterSpacing = 0.sp)
+
+/** Valeur courte : « +12 », « +6,5 », « 0 », « −3 ». */
+private fun frShort(v: Float): String {
+    if (abs(v) < 0.05f) return "0"
+    val t = if (abs(v - v.roundToInt()) < 0.05f) v.roundToInt().toString() else "%.1f".format(v).replace('.', ',')
+    return if (v > 0) "+$t" else t.replace("-", "−")
 }
 
 private fun formatFreq(f: Float): String =

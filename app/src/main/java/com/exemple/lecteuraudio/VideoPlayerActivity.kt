@@ -211,6 +211,10 @@ class VideoPlayerActivity : ComponentActivity() {
             isClickable = true // les appuis dans le panneau ne traversent pas
             setContent {
                 LecteurTheme {
+                    // Texte clair par défaut dans les panneaux (sinon noir sur fond sombre)
+                    androidx.compose.runtime.CompositionLocalProvider(
+                        androidx.compose.material3.LocalContentColor provides androidx.compose.material3.MaterialTheme.colorScheme.onBackground
+                    ) {
                     when (panel) {
                         Panel.EQUALIZER -> EqualizerScreen(onBack = { closePanel() })
                         Panel.LIST -> VideoListPanel(
@@ -221,6 +225,7 @@ class VideoPlayerActivity : ComponentActivity() {
                             onClose = { closePanel() },
                         )
                         Panel.NONE -> Unit
+                    }
                     }
                 }
             }

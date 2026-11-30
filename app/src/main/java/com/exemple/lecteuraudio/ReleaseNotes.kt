@@ -16,6 +16,13 @@ object ReleaseNotes {
     private val raw = listOf(
         ReleaseNote(
             CURRENT, "30/11/2026", listOf(
+                "Écran Son dans le lecteur vidéo : onglets sur une seule ligne, libellés des boutons rotatifs lisibles (ils s'affichaient en noir), fond opaque.",
+                "Égaliseur : fréquences et valeurs des bandes sur une ligne (« +12 », « +6,5 »), plus de chevauchement.",
+                "Boutons − et + du tempo aux couleurs de l'application.",
+            )
+        ),
+        ReleaseNote(
+            "1.14", "30/11/2026", listOf(
                 "Nouvel affichage inspiré de Muzio et Samsung Music.",
                 "Écran de lecture : grande pochette arrondie, fond teinté aux couleurs de la pochette, cœur Favoris, temps restant, gros bouton Lecture rond.",
                 "Écran de la voiture (paysage) : file d'attente avec pochettes à gauche, lecteur à droite.",
