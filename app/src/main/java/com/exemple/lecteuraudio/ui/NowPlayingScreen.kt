@@ -167,12 +167,12 @@ private fun CoverMenu(track: Track?) {
                 DropdownMenuItem(text = { Text("Choisir pour l'album « ${t.album} »") }, onClick = { pick(CoverStore.Scope.ALBUM) })
             }
             DropdownMenuItem(text = { Text("Choisir pour le dossier « ${t.folder} »") }, onClick = { pick(CoverStore.Scope.FOLDER) })
-            val existing = CoverStore.Scope.entries.filter { CoverStore.has(it, CoverStore.keyFor(it, t)) && version >= 0 }
+            val existing = CoverStore.Scope.entries.filter { it != CoverStore.Scope.PLAYLIST && CoverStore.has(it, CoverStore.keyFor(it, t)) && version >= 0 }
             existing.forEach { s ->
                 val label = when (s) {
                     CoverStore.Scope.TRACK -> "du titre"
                     CoverStore.Scope.ALBUM -> "de l'album"
-                    CoverStore.Scope.FOLDER -> "du dossier"
+                    else -> "du dossier"
                 }
                 DropdownMenuItem(text = { Text("Retirer la pochette $label") }, onClick = {
                     open = false
