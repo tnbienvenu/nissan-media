@@ -58,7 +58,11 @@ fun QueueSheet(player: PlayerConnection, onDismiss: () -> Unit) {
  * Utilisée dans le panneau du bas et, en paysage (écran de voiture), à gauche du lecteur.
  */
 @Composable
-fun QueuePanel(player: PlayerConnection, modifier: Modifier = Modifier, transparent: Boolean = false) {
+fun QueuePanel(player: PlayerConnection, modifier: Modifier = Modifier, light: Boolean = false) {
+    // light = posé sur un fond clair (écran de lecture en paysage, style Samsung Music)
+    val cText = if (light) Color(0xFF1B1D22) else MaterialTheme.colorScheme.onSurface
+    val cSub = if (light) Color(0xFF5B6270) else MaterialTheme.colorScheme.onSurfaceVariant
+    val cCur = if (light) Color(0xFF1667D9) else MaterialTheme.colorScheme.primary
     var saving by remember { mutableStateOf(false) }
     val listState = rememberLazyListState()
     LaunchedEffect(player.currentIndex) {
@@ -66,12 +70,12 @@ fun QueuePanel(player: PlayerConnection, modifier: Modifier = Modifier, transpar
     }
     Column(modifier) {
         Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("File d'attente", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+            Text("File d'attente", style = MaterialTheme.typography.titleMedium, color = cSub, modifier = Modifier.weight(1f))
             Text(
                 if (player.queue.isEmpty()) "0" else "${player.currentIndex + 1}/${player.queue.size}",
-                style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.labelLarge, color = cText,
             )
-            TextButton(onClick = { saving = true }, enabled = player.queue.isNotEmpty()) { Text("ENREGISTRER") }
+            TextButton(onClick = { saving = true }, enabled = player.queue.isNotEmpty()) { Text("ENREGISTRER", color = cCur) }
         }
         LazyColumn(state = listState, modifier = Modifier.fillMaxWidth().weight(1f)) {
             itemsIndexed(player.queue) { index, entry ->
@@ -81,7 +85,7 @@ fun QueuePanel(player: PlayerConnection, modifier: Modifier = Modifier, transpar
                     Modifier.fillMaxWidth()
                         .clickable { player.jumpTo(index) }
                         .background(
-                            if (current) MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)
+                            if (current) cCur.copy(alpha = if (light) 0.10f else 0.16f)
                             else Color.Transparent
                         )
                         .padding(start = 16.dp, end = 0.dp, top = 6.dp, bottom = 6.dp),
@@ -92,15 +96,15 @@ fun QueuePanel(player: PlayerConnection, modifier: Modifier = Modifier, transpar
                     Column(Modifier.weight(1f)) {
                         Text(entry.title, maxLines = 1, overflow = TextOverflow.Ellipsis,
                             style = MaterialTheme.typography.titleMedium,
-                            color = if (current) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                            color = if (current) cCur else cText,
                             fontWeight = if (current) FontWeight.SemiBold else FontWeight.Normal)
                         Text(entry.subtitle, maxLines = 1, style = MaterialTheme.typography.bodyMedium,
-                            color = if (current) MaterialTheme.colorScheme.primary.copy(alpha = 0.8f) else MaterialTheme.colorScheme.onSurfaceVariant)
+                            color = if (current) cCur.copy(alpha = 0.8f) else cSub)
                     }
-                    if (current) Icon(Icons.Rounded.GraphicEq, null, tint = MaterialTheme.colorScheme.primary)
+                    if (current) Icon(Icons.Rounded.GraphicEq, null, tint = cCur)
                     androidx.compose.foundation.layout.Box {
                         IconButton(onClick = { menu = true }) {
-                            Icon(Icons.Rounded.MoreVert, "Options", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Icon(Icons.Rounded.MoreVert, "Options", tint = cSub)
                         }
                         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                             DropdownMenuItem(text = { Text("Monter") }, leadingIcon = { Icon(Icons.Rounded.KeyboardArrowUp, null) },
