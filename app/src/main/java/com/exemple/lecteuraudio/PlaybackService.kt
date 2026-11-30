@@ -2,6 +2,8 @@ package com.exemple.lecteuraudio
 
 import android.content.Context
 import android.content.Intent
+import android.view.KeyEvent
+import androidx.core.content.IntentCompat
 import androidx.annotation.OptIn
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
@@ -27,6 +29,12 @@ import com.google.common.util.concurrent.ListenableFuture
  * Service de lecture : tourne en arrière-plan, gère la notification,
  * l'écran de verrouillage, le casque et le Bluetooth.
  */
+private val NATIVE_KEYS = setOf(
+    KeyEvent.KEYCODE_MEDIA_NEXT, KeyEvent.KEYCODE_MEDIA_PREVIOUS,
+    KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, KeyEvent.KEYCODE_HEADSETHOOK,
+    KeyEvent.KEYCODE_MEDIA_PLAY, KeyEvent.KEYCODE_MEDIA_PAUSE,
+)
+
 class PlaybackService : MediaSessionService() {
 
     private var mediaSession: MediaSession? = null
@@ -84,8 +92,38 @@ class PlaybackService : MediaSessionService() {
                     }.toMutableList()
                     return Futures.immediateFuture(resolved)
                 }
+
+                // Touches du volant / boîtier : journalisées, et codes non standard traduits
+                override fun onMediaButtonEvent(
+                    session: MediaSession,
+                    controllerInfo: MediaSession.ControllerInfo,
+                    intent: Intent,
+                ): Boolean {
+                    val e = IntentCompat.getParcelableExtra(intent, Intent.EXTRA_KEY_EVENT, KeyEvent::class.java)
+                        ?: return false
+                    MediaKeys.record("Session", MediaKeys.describe(e))
+                    val action = MediaKeys.actionFor(e.keyCode) ?: return false
+                    // Codes standard (suivant, précédent, lecture/pause) : traitement natif de Media3
+                    if (e.keyCode in NATIVE_KEYS) return false
+                    if (e.action == KeyEvent.ACTION_DOWN && e.repeatCount == 0) perform(session.player, action)
+                    return true
+                }
             })
             .build()
+
+        broadcastReceiver = MediaKeys.registerBroadcasts(this) { a -> mediaSession?.player?.let { perform(it, a) } }
+    }
+
+    private var broadcastReceiver: android.content.BroadcastReceiver? = null
+
+    private fun perform(p: Player, a: MediaKeys.Action) {
+        when (a) {
+            MediaKeys.Action.NEXT -> p.seekToNext()
+            MediaKeys.Action.PREVIOUS -> p.seekToPrevious()
+            MediaKeys.Action.PLAY_PAUSE -> if (p.isPlaying) p.pause() else p.play()
+            MediaKeys.Action.PLAY -> p.play()
+            MediaKeys.Action.PAUSE -> p.pause()
+        }
     }
 
     private fun preAnalyze(p: Player) {
@@ -106,6 +144,8 @@ class PlaybackService : MediaSessionService() {
     }
 
     override fun onDestroy() {
+        broadcastReceiver?.let { runCatching { unregisterReceiver(it) } }
+        broadcastReceiver = null
         mediaSession?.run {
             player.release()
             release()

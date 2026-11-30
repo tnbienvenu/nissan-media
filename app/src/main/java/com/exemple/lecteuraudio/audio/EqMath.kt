@@ -15,7 +15,8 @@ object EqMath {
 
     private const val BAND_Q = 1.41
     private const val BASS_FREQ = 100.0
-    private const val TREBLE_FREQ = 10_000.0
+    // Plateau des aigus à 5 kHz (au lieu de 10 kHz) : effet net sur la voix, les cymbales, la clarté
+    private const val TREBLE_FREQ = 5_000.0
 
     private val IDENTITY = doubleArrayOf(1.0, 0.0, 0.0, 0.0, 0.0)
 
@@ -74,7 +75,11 @@ object EqMath {
     private fun normalize(b0: Double, b1: Double, b2: Double, a0: Double, a1: Double, a2: Double) =
         doubleArrayOf(b0 / a0, b1 / a0, b2 / a0, a1 / a0, a2 / a0)
 
-    /** Gain maximal (dB) de l'ensemble des filtres, sur 20 Hz – 20 kHz. */
+    /**
+     * Gain maximal (dB) de l'ensemble des filtres, pondéré par le spectre moyen de la musique :
+     * l'énergie musicale baisse d'environ 3 dB par octave au-dessus de 1 kHz, donc relever
+     * fortement les aigus fait bien moins saturer que relever les basses.
+     */
     fun peakGainDb(filters: List<DoubleArray>, fs: Int): Double {
         val fMax = kotlin.math.min(20_000.0, fs * 0.49)
         var peak = -1e9
@@ -83,12 +88,20 @@ object EqMath {
             val f = 20.0 * (fMax / 20.0).pow(i / n.toDouble())
             var db = 0.0
             for (c in filters) db += magnitudeDb(c, f, fs)
+            db += musicWeightDb(f)
             if (db > peak) peak = db
         }
         return peak
     }
 
-    /** Baisse de gain appliquée par l'anti-saturation automatique (0 si inutile ou désactivée). */
+    /** Pondération spectrale moyenne de la musique (0 dB jusqu'à 1 kHz, puis −3 dB/octave). */
+    private fun musicWeightDb(f: Double): Double =
+        if (f <= 1000.0) 0.0 else -3.0 * kotlin.math.ln(f / 1000.0) / kotlin.math.ln(2.0)
+
+    /**
+     * Baisse de gain appliquée par l'anti-saturation automatique (0 si inutile ou désactivée).
+     * Les rares crêtes restantes sont traitées par le limiteur True Peak.
+     */
     fun headroomDb(s: EqualizerSettings.State, fs: Int): Double {
         if (!s.enabled || !s.autoHeadroom) return 0.0
         return kotlin.math.max(0.0, s.preampDb + peakGainDb(buildFilters(s, fs), fs))
