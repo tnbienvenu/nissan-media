@@ -97,7 +97,7 @@ fun GlassBackdrop(uri: Uri?, modifier: Modifier = Modifier) {
             }
         }
         // Voile : plus le réglage est « teinté », plus le fond est sombre et calme
-        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = if (glass.enabled) 0.30f + 0.45f * glass.tint else 0f)))
+        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = if (glass.enabled) 0.18f + 0.45f * glass.tint else 0f)))
     }
 }
 
@@ -134,3 +134,44 @@ fun Modifier.glass(shape: Shape = RoundedCornerShape(20.dp), strong: Boolean = f
 
 /** Raccourci : panneau de verre rond (boutons). */
 fun Modifier.glassCircle(): Modifier = glass(androidx.compose.foundation.shape.CircleShape)
+
+/**
+ * Verre clair (givré blanc) pour poser du texte foncé, comme la file d'attente de Samsung Music
+ * vue à travers le verre d'iOS 27. Plus le réglage est « teinté », plus il est opaque.
+ */
+fun Modifier.frostedGlass(shape: Shape = RoundedCornerShape(24.dp)): Modifier = composed {
+    val s by GlassSettings.state.collectAsStateWithLifecycle()
+    val a = if (s.enabled) 0.50f + 0.40f * s.tint else 0.95f
+    this
+        .clip(shape)
+        .background(Color.White.copy(alpha = a))
+        .border(
+            1.dp,
+            Brush.verticalGradient(
+                0f to Color.White.copy(alpha = 0.95f),
+                0.5f to Color.White.copy(alpha = 0.35f),
+                1f to Color.Black.copy(alpha = 0.18f),
+            ),
+            shape,
+        )
+}
+
+/** Verre incolore : laisse passer la couleur de la pochette, seulement éclairci et bordé de lumière. */
+fun Modifier.clearGlass(shape: Shape = RoundedCornerShape(28.dp)): Modifier = composed {
+    val s by GlassSettings.state.collectAsStateWithLifecycle()
+    val a = if (s.enabled) 0.10f + 0.12f * s.tint else 0.18f
+    this
+        .clip(shape)
+        .background(
+            Brush.verticalGradient(listOf(Color.White.copy(alpha = a + 0.06f), Color.White.copy(alpha = a)))
+        )
+        .border(
+            1.dp,
+            Brush.verticalGradient(
+                0f to Color.White.copy(alpha = 0.6f),
+                0.4f to Color.White.copy(alpha = 0.15f),
+                1f to Color.Black.copy(alpha = 0.25f),
+            ),
+            shape,
+        )
+}

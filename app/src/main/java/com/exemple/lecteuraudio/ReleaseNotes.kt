@@ -16,7 +16,8 @@ object ReleaseNotes {
     private val raw = listOf(
         ReleaseNote(
             CURRENT, "30/11/2026", listOf(
-                "Écran de lecture lumineux, style Samsung Music : fond aux couleurs vives de la pochette (bleu Nissan sans pochette).",
+                "Écran de lecture : couleurs vives de Samsung Music et transparence d'iOS 27 (la pochette floutée transparaît sous les couleurs).",
+                "Commandes posées sur une plaque de verre incolore, bouton Lecture en verre ; file d'attente en verre givré clair (paysage).",
                 "Paysage (voiture) : file d'attente sur fond clair à gauche, lecteur coloré à droite.",
                 "Sous le titre : file d'attente, favori et « ajouter à une liste » ; temps écoulé et durée totale ; aléatoire · précédent · lecture · suivant · répéter.",
             )

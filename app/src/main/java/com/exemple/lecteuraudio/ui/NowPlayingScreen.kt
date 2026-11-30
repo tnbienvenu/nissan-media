@@ -129,16 +129,19 @@ fun NowPlayingScreen(
             // Style Samsung Music (écran de voiture) : file d'attente sur fond clair à gauche,
             // lecteur sur la couleur vive de la pochette à droite
             Row(
+                // Couleurs vives translucides : la pochette floutée du fond transparaît (iOS 27)
                 Modifier.fillMaxSize().background(
                     Brush.horizontalGradient(
-                        0f to lerp(light, Color.White, 0.75f),
-                        0.35f to lerp(light, Color.White, 0.35f),
-                        0.62f to vivid,
-                        1f to lerp(vivid, light, 0.25f),
+                        0f to light.copy(alpha = 0.55f),
+                        0.45f to lerp(light, vivid, 0.5f).copy(alpha = 0.62f),
+                        1f to vivid.copy(alpha = 0.78f),
                     )
                 )
             ) {
-                Column(Modifier.weight(1f).fillMaxHeight().padding(start = 8.dp, top = 6.dp)) {
+                Column(
+                    Modifier.weight(1f).fillMaxHeight().padding(10.dp)
+                        .frostedGlass(RoundedCornerShape(28.dp)).padding(start = 4.dp, top = 4.dp)
+                ) {
                     IconButton(onClick = onBack) {
                         Icon(Icons.Rounded.KeyboardArrowDown, "Fermer", Modifier.size(30.dp), tint = Color(0xFF1B1D22))
                     }
@@ -151,7 +154,9 @@ fun NowPlayingScreen(
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) { topIcons() }
                     BigArtwork(player, showSpectrum, Modifier.weight(1f).aspectRatio(1f, matchHeightConstraintsFirst = true))
                     Spacer(Modifier.height(10.dp))
-                    Controls(player, currentTrack, Modifier.fillMaxWidth(), compact = true, onQueue = null)
+                    Controls(player, currentTrack,
+                        Modifier.fillMaxWidth().clearGlass().padding(horizontal = 8.dp, vertical = 6.dp),
+                        compact = true, onQueue = null)
                 }
             }
         } else {
@@ -159,9 +164,9 @@ fun NowPlayingScreen(
                 Modifier.fillMaxSize()
                     .background(
                         Brush.verticalGradient(
-                            0f to lerp(vivid, light, 0.35f),
-                            0.5f to vivid,
-                            1f to lerp(vivid, Color.Black, 0.12f),
+                            0f to lerp(vivid, light, 0.35f).copy(alpha = 0.60f),
+                            0.5f to vivid.copy(alpha = 0.70f),
+                            1f to lerp(vivid, Color.Black, 0.15f).copy(alpha = 0.80f),
                         )
                     )
                     .padding(horizontal = 12.dp, vertical = 6.dp),
@@ -179,7 +184,9 @@ fun NowPlayingScreen(
                     Modifier.weight(1f, fill = false).fillMaxWidth().padding(horizontal = 12.dp)
                         .aspectRatio(1f, matchHeightConstraintsFirst = true))
                 Spacer(Modifier.height(24.dp))
-                Controls(player, currentTrack, Modifier.fillMaxWidth(), compact = false, onQueue = { showQueue = true })
+                Controls(player, currentTrack,
+                    Modifier.fillMaxWidth().clearGlass().padding(horizontal = 10.dp, vertical = 14.dp),
+                    compact = false, onQueue = { showQueue = true })
                 Spacer(Modifier.height(16.dp))
             }
         }
@@ -399,10 +406,11 @@ private fun Controls(player: PlayerConnection, track: Track?, modifier: Modifier
             IconButton(onClick = player::previous, modifier = Modifier.size(64.dp)) {
                 Icon(Icons.Rounded.SkipPrevious, "Précédent", modifier = Modifier.size(46.dp), tint = Color.White)
             }
-            IconButton(onClick = player::togglePlay, modifier = Modifier.size(if (compact) 76.dp else 88.dp)) {
+            IconButton(onClick = player::togglePlay,
+                modifier = Modifier.size(if (compact) 72.dp else 84.dp).clearGlass(androidx.compose.foundation.shape.CircleShape)) {
                 Icon(
                     if (player.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                    "Lecture", modifier = Modifier.size(if (compact) 64.dp else 74.dp), tint = Color.White,
+                    "Lecture", modifier = Modifier.size(if (compact) 50.dp else 58.dp), tint = Color.White,
                 )
             }
             IconButton(onClick = player::next, modifier = Modifier.size(64.dp)) {
