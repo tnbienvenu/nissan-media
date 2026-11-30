@@ -86,6 +86,7 @@ import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.lerp
@@ -107,23 +108,23 @@ fun NowPlayingScreen(
     var showQueue by remember { mutableStateOf(false) }
     // Pochette en grand par défaut ; le visualiseur s'active avec son bouton
     var showSpectrum by rememberSaveable { mutableStateOf(false) }
-    val colors = rememberArtworkColors(player.currentUri)
-    val vivid = colors.first
-    val light = colors.second
+    val pc = rememberPastelColors(player.currentUri)
 
     val topIcons: @Composable () -> Unit = {
         IconButton(onClick = { showSpectrum = !showSpectrum }) {
             Icon(Icons.Rounded.GraphicEq, "Visualiseur",
-                tint = if (showSpectrum) Color.White else Color.White.copy(alpha = 0.75f))
+                tint = if (showSpectrum) pc.accent else Ink.copy(alpha = 0.75f))
         }
-        IconButton(onClick = onOpenEqualizer) { Icon(Icons.Rounded.Equalizer, "Égaliseur", tint = Color.White) }
-        CompositionLocalProvider(LocalContentColor provides Color.White) {
+        IconButton(onClick = onOpenEqualizer) { Icon(Icons.Rounded.Equalizer, "Égaliseur", tint = Ink) }
+        CompositionLocalProvider(LocalContentColor provides Ink) {
             CoverMenu(currentTrack)
             TrackMenu(player, currentTrack, allTracks, onShowGroup, onLibraryChanged)
         }
     }
 
-    BoxWithConstraints(Modifier.fillMaxSize()) {
+    BoxWithConstraints(Modifier.fillMaxSize().background(pc.bottom)) {
+        // Pochette floutée qui transparaît sous le pastel (verre iOS 27)
+        PastelArtLayer(player.currentUri)
         val landscape = maxWidth > maxHeight
         if (landscape) {
             // Style Samsung Music (écran de voiture) : file d'attente sur fond clair à gauche,
@@ -132,9 +133,9 @@ fun NowPlayingScreen(
                 // Couleurs vives translucides : la pochette floutée du fond transparaît (iOS 27)
                 Modifier.fillMaxSize().background(
                     Brush.horizontalGradient(
-                        0f to light.copy(alpha = 0.55f),
-                        0.45f to lerp(light, vivid, 0.5f).copy(alpha = 0.62f),
-                        1f to vivid.copy(alpha = 0.78f),
+                        0f to pc.bottom.copy(alpha = 0.88f),
+                        0.45f to pc.middle.copy(alpha = 0.88f),
+                        1f to pc.top.copy(alpha = 0.88f),
                     )
                 )
             ) {
@@ -145,7 +146,7 @@ fun NowPlayingScreen(
                     IconButton(onClick = onBack) {
                         Icon(Icons.Rounded.KeyboardArrowDown, "Fermer", Modifier.size(30.dp), tint = Color(0xFF1B1D22))
                     }
-                    QueuePanel(player, Modifier.fillMaxSize(), light = true)
+                    QueuePanel(player, Modifier.fillMaxSize(), light = true, accent = pc.accent)
                 }
                 Column(
                     Modifier.weight(1f).fillMaxHeight().padding(horizontal = 16.dp, vertical = 6.dp),
@@ -154,8 +155,8 @@ fun NowPlayingScreen(
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) { topIcons() }
                     BigArtwork(player, showSpectrum, Modifier.weight(1f).aspectRatio(1f, matchHeightConstraintsFirst = true))
                     Spacer(Modifier.height(10.dp))
-                    Controls(player, currentTrack,
-                        Modifier.fillMaxWidth().clearGlass().padding(horizontal = 8.dp, vertical = 6.dp),
+                    Controls(player, currentTrack, pc.accent,
+                        Modifier.fillMaxWidth().frostedGlass(RoundedCornerShape(26.dp)).padding(horizontal = 8.dp, vertical = 6.dp),
                         compact = true, onQueue = null)
                 }
             }
@@ -164,9 +165,9 @@ fun NowPlayingScreen(
                 Modifier.fillMaxSize()
                     .background(
                         Brush.verticalGradient(
-                            0f to lerp(vivid, light, 0.35f).copy(alpha = 0.60f),
-                            0.5f to vivid.copy(alpha = 0.70f),
-                            1f to lerp(vivid, Color.Black, 0.15f).copy(alpha = 0.80f),
+                            0f to pc.top.copy(alpha = 0.88f),
+                            0.55f to pc.middle.copy(alpha = 0.88f),
+                            1f to pc.bottom.copy(alpha = 0.88f),
                         )
                     )
                     .padding(horizontal = 12.dp, vertical = 6.dp),
@@ -174,7 +175,7 @@ fun NowPlayingScreen(
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.Rounded.KeyboardArrowDown, "Fermer", Modifier.size(30.dp), tint = Color.White)
+                        Icon(Icons.Rounded.KeyboardArrowDown, "Fermer", Modifier.size(30.dp), tint = Ink)
                     }
                     Spacer(Modifier.weight(1f))
                     topIcons()
@@ -184,8 +185,8 @@ fun NowPlayingScreen(
                     Modifier.weight(1f, fill = false).fillMaxWidth().padding(horizontal = 12.dp)
                         .aspectRatio(1f, matchHeightConstraintsFirst = true))
                 Spacer(Modifier.height(24.dp))
-                Controls(player, currentTrack,
-                    Modifier.fillMaxWidth().clearGlass().padding(horizontal = 10.dp, vertical = 14.dp),
+                Controls(player, currentTrack, pc.accent,
+                    Modifier.fillMaxWidth().frostedGlass(RoundedCornerShape(28.dp)).padding(horizontal = 10.dp, vertical = 14.dp),
                     compact = false, onQueue = { showQueue = true })
                 Spacer(Modifier.height(16.dp))
             }
@@ -194,32 +195,62 @@ fun NowPlayingScreen(
     if (showQueue) QueueSheet(player) { showQueue = false }
 }
 
-/**
- * Couleurs vives de la pochette (comme Samsung Music) : une couleur franche pour le lecteur
- * et une couleur claire pour le côté file d'attente. Bleu Nissan sans pochette.
- */
+/** Encre (texte foncé) sur le fond pastel. */
+private val Ink = Color(0xFF1B2330)
+private val InkSoft = Color(0xFF4A5566)
+
+/** Couleurs de l'écran de lecture : bleu pastel, teinté en haut par la couleur de la pochette. */
+private data class PastelColors(val top: Color, val middle: Color, val bottom: Color, val accent: Color)
+
+private fun hsl(h: Float, s: Float, l: Float) = Color(androidx.core.graphics.ColorUtils.HSLToColor(floatArrayOf(h, s, l)))
+
+/** Sans pochette (ou pochette grise) : tout en bleu pastel Nissan. */
+private val PastelBlue = PastelColors(hsl(212f, 0.55f, 0.86f), hsl(212f, 0.58f, 0.90f), hsl(212f, 0.50f, 0.94f), hsl(212f, 0.70f, 0.45f))
+
 @Composable
-private fun rememberArtworkColors(uri: android.net.Uri?): Pair<Color, Color> {
+private fun rememberPastelColors(uri: android.net.Uri?): PastelColors {
     val context = LocalContext.current
     val coverVersion by CoverStore.version.collectAsStateWithLifecycle()
-    val default = Color(0xFF2F7FE0) to Color(0xFFBFD8FF)
-    val target by produceState(default, uri, coverVersion) {
+    val target by produceState(PastelBlue, uri, coverVersion) {
         val bmp = loadArtwork(context, uri, 160)
-        value = if (bmp == null) default else withContext(Dispatchers.Default) {
+        value = if (bmp == null) PastelBlue else withContext(Dispatchers.Default) {
             val p = androidx.palette.graphics.Palette.from(bmp.asAndroidBitmap()).maximumColorCount(24).generate()
-            val dom = p.getDominantColor(default.first.toArgb())
-            var vivid = Color(p.getVibrantColor(p.getLightVibrantColor(dom)))
-            // Couleur franche mais assez foncée pour du texte blanc
-            val lum = vivid.luminance()
-            if (lum > 0.45f) vivid = lerp(vivid, Color.Black, ((lum - 0.45f) * 1.4f).coerceAtMost(0.45f))
-            if (lum < 0.08f) vivid = lerp(vivid, Color.White, 0.2f)
-            val light = Color(p.getLightVibrantColor(p.getLightMutedColor(lerp(vivid, Color.White, 0.6f).toArgb())))
-            vivid to light
+            val sw = p.vibrantSwatch ?: p.dominantSwatch ?: p.mutedSwatch
+            val hslv = sw?.hsl
+            if (hslv == null || hslv[1] < 0.15f) PastelBlue else {
+                val h = hslv[0]
+                // Jaunes et dorés assombris pour rester lisibles sur fond clair
+                val accentL = if (h > 35f && h < 75f) 0.38f else 0.45f
+                PastelColors(
+                    top = hsl(h, 0.60f, 0.87f),
+                    middle = PastelBlue.middle,
+                    bottom = PastelBlue.bottom,
+                    accent = hsl(h, 0.70f, accentL),
+                )
+            }
         }
     }
-    val v = animateColorAsState(target.first, tween(700), label = "vive").value
-    val l = animateColorAsState(target.second, tween(700), label = "claire").value
-    return v to l
+    val t = animateColorAsState(target.top, tween(700), label = "haut").value
+    val a = animateColorAsState(target.accent, tween(700), label = "accent").value
+    return PastelColors(t, target.middle, target.bottom, a)
+}
+
+/** Pochette très floue, à demi visible sous le pastel. */
+@Composable
+private fun PastelArtLayer(uri: android.net.Uri?) {
+    val context = LocalContext.current
+    val coverVersion by CoverStore.version.collectAsStateWithLifecycle()
+    val art by produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, uri, coverVersion) {
+        value = loadArtwork(context, uri, 48)
+    }
+    art?.let {
+        androidx.compose.foundation.Image(
+            it, null, contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+            alpha = 0.55f,
+            modifier = Modifier.fillMaxSize()
+                .then(if (android.os.Build.VERSION.SDK_INT >= 31) Modifier.blur(50.dp) else Modifier),
+        )
+    }
 }
 
 /** Bouton « Pochette » : choisir une image dans la galerie pour ce titre, son album ou son dossier. */
@@ -312,7 +343,7 @@ private fun BigArtwork(player: PlayerConnection, showSpectrum: Boolean, modifier
 }
 
 @Composable
-private fun Controls(player: PlayerConnection, track: Track?, modifier: Modifier, compact: Boolean, onQueue: (() -> Unit)?) {
+private fun Controls(player: PlayerConnection, track: Track?, accent: Color, modifier: Modifier, compact: Boolean, onQueue: (() -> Unit)?) {
     var position by remember { mutableLongStateOf(0L) }
     var dragging by remember { mutableStateOf<Float?>(null) }
     var addRequest by remember { mutableStateOf<AddRequest?>(null) }
@@ -325,13 +356,13 @@ private fun Controls(player: PlayerConnection, track: Track?, modifier: Modifier
     val duration = player.durationMs.coerceAtLeast(1L).toFloat()
     val stats by PlayStats.state.collectAsStateWithLifecycle()
     val favorite = player.currentMediaId?.let { it in stats.favorites } == true
-    val dim = Color.White.copy(alpha = 0.78f)
+    val dim = InkSoft
 
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         Text(
             player.metadata.title?.toString() ?: "Aucune piste",
             style = if (compact) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.headlineMedium,
-            color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
+            color = Ink, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
         )
         Text(
             listOfNotNull(player.metadata.artist, player.metadata.albumTitle).joinToString("  ·  "),
@@ -346,7 +377,7 @@ private fun Controls(player: PlayerConnection, track: Track?, modifier: Modifier
             ).joinToString("   ·   ")
             if (info.isNotEmpty()) {
                 Spacer(Modifier.height(4.dp))
-                Text(info, style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = 0.55f),
+                Text(info, style = MaterialTheme.typography.labelSmall, color = Ink.copy(alpha = 0.45f),
                     maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
@@ -356,18 +387,18 @@ private fun Controls(player: PlayerConnection, track: Track?, modifier: Modifier
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
             if (onQueue != null) {
                 IconButton(onClick = onQueue) {
-                    Icon(Icons.AutoMirrored.Rounded.QueueMusic, "File d'attente", tint = Color.White, modifier = Modifier.size(28.dp))
+                    Icon(Icons.AutoMirrored.Rounded.QueueMusic, "File d'attente", tint = Ink, modifier = Modifier.size(28.dp))
                 }
             }
             IconButton(onClick = { PlayStats.toggleFavorite(player.currentMediaId) }, enabled = player.hasMedia) {
                 Icon(
                     if (favorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
                     if (favorite) "Retirer des favoris" else "Ajouter aux favoris",
-                    tint = Color.White, modifier = Modifier.size(30.dp),
+                    tint = if (favorite) accent else Ink, modifier = Modifier.size(30.dp),
                 )
             }
             IconButton(onClick = { track?.let { addRequest = AddRequest(PlaylistKind.AUDIO, listOf(it.id)) } }, enabled = track != null) {
-                Icon(Icons.Rounded.Add, "Ajouter à une liste", tint = Color.White, modifier = Modifier.size(30.dp))
+                Icon(Icons.Rounded.Add, "Ajouter à une liste", tint = Ink, modifier = Modifier.size(30.dp))
             }
         }
 
@@ -380,9 +411,9 @@ private fun Controls(player: PlayerConnection, track: Track?, modifier: Modifier
             },
             valueRange = 0f..duration,
             colors = SliderDefaults.colors(
-                thumbColor = Color.White,
-                activeTrackColor = Color.White,
-                inactiveTrackColor = Color.White.copy(alpha = 0.35f),
+                thumbColor = accent,
+                activeTrackColor = accent,
+                inactiveTrackColor = Ink.copy(alpha = 0.15f),
             ),
         )
         val shown = dragging?.toLong() ?: position
@@ -401,26 +432,26 @@ private fun Controls(player: PlayerConnection, track: Track?, modifier: Modifier
         ) {
             IconButton(onClick = player::toggleShuffle, modifier = Modifier.size(56.dp)) {
                 Icon(Icons.Rounded.Shuffle, "Aléatoire", modifier = Modifier.size(28.dp),
-                    tint = if (player.shuffle) Color.White else Color.White.copy(alpha = 0.55f))
+                    tint = if (player.shuffle) accent else Ink.copy(alpha = 0.45f))
             }
             IconButton(onClick = player::previous, modifier = Modifier.size(64.dp)) {
-                Icon(Icons.Rounded.SkipPrevious, "Précédent", modifier = Modifier.size(46.dp), tint = Color.White)
+                Icon(Icons.Rounded.SkipPrevious, "Précédent", modifier = Modifier.size(46.dp), tint = Ink)
             }
             IconButton(onClick = player::togglePlay,
-                modifier = Modifier.size(if (compact) 72.dp else 84.dp).clearGlass(androidx.compose.foundation.shape.CircleShape)) {
+                modifier = Modifier.size(if (compact) 68.dp else 76.dp).shadow(10.dp, CircleShape).background(accent, CircleShape)) {
                 Icon(
                     if (player.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                    "Lecture", modifier = Modifier.size(if (compact) 50.dp else 58.dp), tint = Color.White,
+                    "Lecture", modifier = Modifier.size(if (compact) 44.dp else 50.dp), tint = Color.White,
                 )
             }
             IconButton(onClick = player::next, modifier = Modifier.size(64.dp)) {
-                Icon(Icons.Rounded.SkipNext, "Suivant", modifier = Modifier.size(46.dp), tint = Color.White)
+                Icon(Icons.Rounded.SkipNext, "Suivant", modifier = Modifier.size(46.dp), tint = Ink)
             }
             IconButton(onClick = player::cycleRepeat, modifier = Modifier.size(56.dp)) {
                 Icon(
                     if (player.repeatMode == Player.REPEAT_MODE_ONE) Icons.Rounded.RepeatOne else Icons.Rounded.Repeat,
                     "Répéter", modifier = Modifier.size(28.dp),
-                    tint = if (player.repeatMode != Player.REPEAT_MODE_OFF) Color.White else Color.White.copy(alpha = 0.55f),
+                    tint = if (player.repeatMode != Player.REPEAT_MODE_OFF) accent else Ink.copy(alpha = 0.45f),
                 )
             }
         }
