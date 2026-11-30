@@ -16,6 +16,12 @@ object ReleaseNotes {
     private val raw = listOf(
         ReleaseNote(
             CURRENT, "30/11/2026", listOf(
+                "Égaliseur style Poweramp : barres lumineuses dont la couleur suit le réglage (vert à 0 dB, jaune puis rouge en hausse, cyan puis bleu en baisse) ; double appui sur une barre = retour à 0.",
+                "Courbe de réponse colorée de la même façon.",
+            )
+        ),
+        ReleaseNote(
+            "1.15", "30/11/2026", listOf(
                 "Écran Son dans le lecteur vidéo : onglets sur une seule ligne, libellés des boutons rotatifs lisibles (ils s'affichaient en noir), fond opaque.",
                 "Égaliseur : fréquences et valeurs des bandes sur une ligne (« +12 », « +6,5 »), plus de chevauchement.",
                 "Boutons − et + du tempo aux couleurs de l'application.",

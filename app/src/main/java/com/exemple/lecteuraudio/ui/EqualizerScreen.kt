@@ -157,11 +157,11 @@ private fun EqualizerTab() {
                     .padding(vertical = 6.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                VerticalSlider(
+                EqBar(
                     value = s.preampDb, enabled = s.enabled,
                     onValueChange = { v -> EqualizerSettings.update { it.copy(preampDb = half(v)) } },
                     valueRange = -EqualizerSettings.MAX_DB..EqualizerSettings.MAX_DB,
-                    modifier = Modifier.fillMaxWidth().height(230.dp),
+                    modifier = Modifier.fillMaxWidth().height(260.dp),
                 )
                 Text("PRÉ", style = BandLabel, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1, softWrap = false)
@@ -171,15 +171,17 @@ private fun EqualizerTab() {
             Spacer(Modifier.width(4.dp))
             EqualizerSettings.FREQUENCIES.forEachIndexed { i, f ->
                 Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                    VerticalSlider(
+                    EqBar(
                         value = s.bands[i], enabled = s.enabled,
                         onValueChange = { v -> EqualizerSettings.setBand(i, v) },
                         valueRange = -EqualizerSettings.MAX_DB..EqualizerSettings.MAX_DB,
-                        modifier = Modifier.fillMaxWidth().height(242.dp),
+                        modifier = Modifier.fillMaxWidth().height(272.dp),
                     )
                     Text(formatFreq(f), style = BandLabel, color = MaterialTheme.colorScheme.onSurface,
                         maxLines = 1, softWrap = false, overflow = TextOverflow.Visible)
-                    Text(frShort(s.bands[i]), style = BandLabel, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    Text(frShort(s.bands[i]), style = BandLabel,
+                        color = if (s.enabled && abs(s.bands[i]) >= 0.05f) eqColor(s.bands[i] / EqualizerSettings.MAX_DB)
+                        else MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1, softWrap = false, overflow = TextOverflow.Visible)
                 }
             }
@@ -394,8 +396,16 @@ private fun ResponseCurve(s: EqualizerSettings.State, modifier: Modifier) {
         }
         fill.lineTo(size.width, size.height / 2)
         fill.close()
-        drawPath(fill, Brush.verticalGradient(listOf(line.copy(alpha = 0.35f), line.copy(alpha = 0f))))
-        drawPath(path, line, style = Stroke(width = 3.dp.toPx()))
+        drawPath(fill, Brush.verticalGradient(listOf(line.copy(alpha = 0.25f), line.copy(alpha = 0f))))
+        // Courbe colorée selon le gain (vert à 0 dB, jaune puis rouge en hausse, cyan puis bleu en baisse)
+        var prev: Offset? = null
+        for (i in 0..n) {
+            val f = 20.0 * 1000.0.pow(i / n.toDouble())
+            val db = pre + filters.sumOf { EqMath.magnitudeDb(it, f, fs) }.toFloat()
+            val p = Offset(i / n.toFloat() * size.width, yFor(db.coerceIn(-range, range)))
+            prev?.let { drawLine(eqColor(db / EqualizerSettings.MAX_DB), it, p, 3.dp.toPx(), androidx.compose.ui.graphics.StrokeCap.Round) }
+            prev = p
+        }
     }
 }
 
