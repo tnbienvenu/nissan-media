@@ -58,11 +58,11 @@ fun QueueSheet(player: PlayerConnection, onDismiss: () -> Unit) {
  * Utilisée dans le panneau du bas et, en paysage (écran de voiture), à gauche du lecteur.
  */
 @Composable
-fun QueuePanel(player: PlayerConnection, modifier: Modifier = Modifier, light: Boolean = false) {
+fun QueuePanel(player: PlayerConnection, modifier: Modifier = Modifier, light: Boolean = false, accent: Color? = null) {
     // light = posé sur un fond clair (écran de lecture en paysage, style Samsung Music)
     val cText = if (light) Color(0xFF1B1D22) else MaterialTheme.colorScheme.onSurface
     val cSub = if (light) Color(0xFF5B6270) else MaterialTheme.colorScheme.onSurfaceVariant
-    val cCur = if (light) Color(0xFF1667D9) else MaterialTheme.colorScheme.primary
+    val cCur = accent ?: if (light) Color(0xFF1667D9) else MaterialTheme.colorScheme.primary
     var saving by remember { mutableStateOf(false) }
     val listState = rememberLazyListState()
     LaunchedEffect(player.currentIndex) {
@@ -85,7 +85,7 @@ fun QueuePanel(player: PlayerConnection, modifier: Modifier = Modifier, light: B
                     Modifier.fillMaxWidth()
                         .clickable { player.jumpTo(index) }
                         .background(
-                            if (current) cCur.copy(alpha = if (light) 0.10f else 0.16f)
+                            if (current) (if (light) Color.White.copy(alpha = 0.6f) else cCur.copy(alpha = 0.16f))
                             else Color.Transparent
                         )
                         .padding(start = 16.dp, end = 0.dp, top = 6.dp, bottom = 6.dp),
