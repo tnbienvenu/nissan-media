@@ -76,6 +76,7 @@ class MainActivity : ComponentActivity() {
         CoverStore.init(this)
         com.exemple.lecteuraudio.data.LibrarySettings.init(this)
         com.exemple.lecteuraudio.data.PlayStats.init(this)
+        com.exemple.lecteuraudio.ui.GlassSettings.init(this)
         setContent { LecteurTheme { App(player) } }
     }
 
@@ -142,8 +143,11 @@ private fun App(player: PlayerConnection, vm: LibraryViewModel = viewModel()) {
 
     val openEq = { beforeEq = screen; screen = Screen.EQUALIZER }
 
+    // Fond « verre liquide » : pochette floue derrière toute l'interface
+    com.exemple.lecteuraudio.ui.GlassBackdrop(player.currentUri)
     Surface(
-        color = MaterialTheme.colorScheme.background,
+        color = androidx.compose.ui.graphics.Color.Transparent,
+        contentColor = MaterialTheme.colorScheme.onBackground,
         modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.systemBars),
     ) {
         when (screen) {

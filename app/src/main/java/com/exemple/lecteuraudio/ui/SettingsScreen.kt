@@ -179,6 +179,28 @@ fun SettingsScreen(tracks: List<Track>, onBack: () -> Unit) {
             }
         }
 
+        // Affichage : verre liquide (style iOS 27)
+        val glass by com.exemple.lecteuraudio.ui.GlassSettings.state.collectAsStateWithLifecycle()
+        HorizontalDivider(Modifier.padding(vertical = 12.dp))
+        Text("AFFICHAGE", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+        SwitchRow(
+            "Effet verre (style iOS 27)",
+            "Panneaux translucides posés sur la pochette floutée du titre en cours.",
+            glass.enabled,
+        ) { v -> com.exemple.lecteuraudio.ui.GlassSettings.update { it.copy(enabled = v) } }
+        Text("Transparence", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.padding(top = 4.dp))
+        androidx.compose.material3.Slider(
+            value = glass.tint,
+            onValueChange = { v -> com.exemple.lecteuraudio.ui.GlassSettings.update { it.copy(tint = v) } },
+            enabled = glass.enabled,
+        )
+        Row(Modifier.fillMaxWidth()) {
+            Text("Ultra clair", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Spacer(Modifier.weight(1f))
+            Text("Teinté", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+
         // Bibliothèque
         val lib by LibrarySettings.state.collectAsStateWithLifecycle()
         HorizontalDivider(Modifier.padding(vertical = 12.dp))

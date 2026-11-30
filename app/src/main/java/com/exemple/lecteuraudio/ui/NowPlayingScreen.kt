@@ -106,7 +106,7 @@ fun NowPlayingScreen(
 
     BoxWithConstraints(
         Modifier.fillMaxSize().background(
-            Brush.verticalGradient(listOf(tint, tint.copy(alpha = 0.55f).compositeOver(Palette.Fond), Palette.Fond))
+            Brush.verticalGradient(listOf(tint.copy(alpha = 0.75f), tint.copy(alpha = 0.35f), Color.Black.copy(alpha = 0.25f)))
         )
     ) {
         val landscape = maxWidth > maxHeight
@@ -133,7 +133,7 @@ fun NowPlayingScreen(
             if (landscape) {
                 // Écran de voiture / paysage : file d'attente à gauche, lecteur à droite
                 Row(Modifier.fillMaxSize().padding(top = 4.dp)) {
-                    QueuePanel(player, Modifier.weight(1f).fillMaxHeight())
+                    QueuePanel(player, Modifier.weight(1f).fillMaxHeight().glass(RoundedCornerShape(24.dp)).padding(top = 8.dp))
                     Spacer(Modifier.width(16.dp))
                     Column(
                         Modifier.weight(1f).fillMaxHeight(),
@@ -363,10 +363,10 @@ private fun Controls(player: PlayerConnection, modifier: Modifier, compact: Bool
             }
             FilledIconButton(
                 onClick = player::togglePlay,
-                modifier = Modifier.size(if (compact) 72.dp else 84.dp),
+                modifier = Modifier.size(if (compact) 72.dp else 84.dp).glassCircle(),
                 shape = CircleShape,
                 colors = IconButtonDefaults.filledIconButtonColors(
-                    containerColor = Color.White.copy(alpha = 0.18f), contentColor = Color.White,
+                    containerColor = Color.Transparent, contentColor = Color.White,
                 ),
             ) {
                 Icon(

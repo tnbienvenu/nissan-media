@@ -275,7 +275,7 @@ fun PlaylistEditor(
                         )
                         .background(
                             if (index in selected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f)
-                            else MaterialTheme.colorScheme.background
+                            else androidx.compose.ui.graphics.Color.Transparent
                         )
                         .padding(start = if (selecting) 4.dp else 16.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -463,7 +463,7 @@ private fun AddItemsDialog(
                                 }
                                 .background(
                                     if (checked && !inList) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f)
-                                    else MaterialTheme.colorScheme.background
+                                    else androidx.compose.ui.graphics.Color.Transparent
                                 )
                                 .padding(horizontal = 8.dp, vertical = 4.dp),
                             verticalAlignment = Alignment.CenterVertically,

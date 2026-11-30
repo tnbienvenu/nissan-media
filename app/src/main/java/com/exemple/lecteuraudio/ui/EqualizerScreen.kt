@@ -77,7 +77,7 @@ fun EqualizerScreen(onBack: () -> Unit) {
     // Couleur de texte claire imposée : aucun libellé ne doit sortir noir sur fond noir
     CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onBackground) {
     Column(
-        Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)
+        Modifier.fillMaxSize()
             .padding(horizontal = 12.dp, vertical = 8.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -85,8 +85,7 @@ fun EqualizerScreen(onBack: () -> Unit) {
                 Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Retour", tint = MaterialTheme.colorScheme.onBackground)
             }
             Row(
-                Modifier.weight(1f).clip(RoundedCornerShape(28.dp))
-                    .background(MaterialTheme.colorScheme.surfaceContainer).padding(4.dp),
+                Modifier.weight(1f).glass(RoundedCornerShape(28.dp)).padding(4.dp),
             ) {
                 TabIcon(Icons.Rounded.Tune, "Égaliseur", tab == 0, Modifier.weight(1f)) { tab = 0 }
                 TabIcon(Icons.Rounded.Speed, "Tonalité", tab == 1, Modifier.weight(1f)) { tab = 1 }
@@ -153,7 +152,7 @@ private fun EqualizerTab() {
         // Préampli + 10 bandes
         Row(Modifier.fillMaxWidth().padding(top = 8.dp)) {
             Column(
-                Modifier.width(52.dp).clip(RoundedCornerShape(18.dp)).background(MaterialTheme.colorScheme.surfaceContainer)
+                Modifier.width(52.dp).glass(RoundedCornerShape(18.dp))
                     .padding(vertical = 6.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
@@ -189,8 +188,7 @@ private fun EqualizerTab() {
         Spacer(Modifier.height(8.dp))
         ResponseCurve(
             s,
-            Modifier.fillMaxWidth().height(110.dp).clip(RoundedCornerShape(16.dp))
-                .background(MaterialTheme.colorScheme.surfaceContainer),
+            Modifier.fillMaxWidth().height(110.dp).glass(RoundedCornerShape(16.dp)),
         )
         Spacer(Modifier.height(10.dp))
         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

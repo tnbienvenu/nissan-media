@@ -16,6 +16,13 @@ object ReleaseNotes {
     private val raw = listOf(
         ReleaseNote(
             CURRENT, "30/11/2026", listOf(
+                "Effet verre liquide inspiré d'iOS 27 : pochette du titre en cours floutée en fond d'écran, panneaux translucides avec reflet sur le bord.",
+                "Barre d'onglets flottante en verre, mini-lecteur, bouton Lecture, file d'attente (paysage) et panneaux de l'égaliseur en verre.",
+                "Paramètres → Affichage : effet verre activable et curseur Transparence, d'« Ultra clair » à « Teinté » (comme dans iOS 27).",
+            )
+        ),
+        ReleaseNote(
+            "1.16", "30/11/2026", listOf(
                 "Égaliseur style Poweramp : barres lumineuses dont la couleur suit le réglage (vert à 0 dB, jaune puis rouge en hausse, cyan puis bleu en baisse) ; double appui sur une barre = retour à 0.",
                 "Courbe de réponse colorée de la même façon.",
             )
