@@ -2,6 +2,10 @@ package com.exemple.lecteuraudio.ui
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.ui.graphics.Color
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.text.font.FontWeight
@@ -74,7 +78,7 @@ fun HomeScreen(
 
     Column(
         Modifier.fillMaxSize().background(
-            Brush.verticalGradient(0f to Palette.BleuSombre, 0.35f to Palette.Fond)
+            Brush.verticalGradient(0f to Palette.BleuSombre.copy(alpha = 0.35f), 0.3f to Color.Transparent)
         )
     ) {
         Row(
@@ -123,7 +127,14 @@ fun HomeScreen(
 
         MiniPlayer(player, onOpenPlayer)
 
-        NavigationBar(containerColor = MaterialTheme.colorScheme.background) {
+        // Barre d'onglets flottante en verre
+        NavigationBar(
+            containerColor = Color.Transparent,
+            tonalElevation = 0.dp,
+            windowInsets = WindowInsets(0),
+            modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp, top = 2.dp)
+                .glass(RoundedCornerShape(32.dp)).height(68.dp),
+        ) {
             Section.entries.forEach { s ->
                 NavigationBarItem(
                     selected = section == s,

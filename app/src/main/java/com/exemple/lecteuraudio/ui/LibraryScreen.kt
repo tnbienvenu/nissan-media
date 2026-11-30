@@ -469,9 +469,8 @@ fun MiniPlayer(player: PlayerConnection, onOpen: () -> Unit) {
     Column(
         Modifier
             .fillMaxWidth()
-            .padding(horizontal = 10.dp, vertical = 6.dp)
-            .clip(RoundedCornerShape(16.dp))
-            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+            .padding(horizontal = 12.dp, vertical = 6.dp)
+            .glass(RoundedCornerShape(20.dp))
             .clickable(onClick = onOpen),
     ) {
         Row(
@@ -500,7 +499,7 @@ fun MiniPlayer(player: PlayerConnection, onOpen: () -> Unit) {
             }
         }
         // Avancement du titre
-        Box(Modifier.fillMaxWidth().height(2.dp).background(MaterialTheme.colorScheme.outline)) {
+        Box(Modifier.fillMaxWidth().height(2.dp).background(androidx.compose.ui.graphics.Color.White.copy(alpha = 0.12f))) {
             Box(Modifier.fillMaxWidth(progress).height(2.dp).background(MaterialTheme.colorScheme.primary))
         }
     }
