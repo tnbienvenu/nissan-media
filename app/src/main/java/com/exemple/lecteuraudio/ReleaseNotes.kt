@@ -16,6 +16,13 @@ object ReleaseNotes {
     private val raw = listOf(
         ReleaseNote(
             CURRENT, "30/11/2026", listOf(
+                "Écran de lecture lumineux, style Samsung Music : fond aux couleurs vives de la pochette (bleu Nissan sans pochette).",
+                "Paysage (voiture) : file d'attente sur fond clair à gauche, lecteur coloré à droite.",
+                "Sous le titre : file d'attente, favori et « ajouter à une liste » ; temps écoulé et durée totale ; aléatoire · précédent · lecture · suivant · répéter.",
+            )
+        ),
+        ReleaseNote(
+            "1.17", "30/11/2026", listOf(
                 "Effet verre liquide inspiré d'iOS 27 : pochette du titre en cours floutée en fond d'écran, panneaux translucides avec reflet sur le bord.",
                 "Barre d'onglets flottante en verre, mini-lecteur, bouton Lecture, file d'attente (paysage) et panneaux de l'égaliseur en verre.",
                 "Paramètres → Affichage : effet verre activable et curseur Transparence, d'« Ultra clair » à « Teinté » (comme dans iOS 27).",
