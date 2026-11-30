@@ -10,6 +10,11 @@ data class ReleaseNote(val version: String, val date: String, val notes: List<St
 object ReleaseNotes {
     val all = listOf(
         ReleaseNote(
+            "1.11", "30/11/2026", listOf(
+                "Nouvelle icône : cercle bleu et triangle de lecture blanc.",
+            )
+        ),
+        ReleaseNote(
             "1.10", "30/11/2026", listOf(
                 "Touches suivant / précédent du volant : reconnues sous toutes leurs formes (touches média, de saut, " +
                     "d'avance rapide, commandes d'autoradio), application ouverte, en arrière-plan ou pendant une vidéo.",
