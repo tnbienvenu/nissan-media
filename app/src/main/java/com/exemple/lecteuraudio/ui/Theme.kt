@@ -3,6 +3,10 @@ package com.exemple.lecteuraudio.ui
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.SideEffect
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
@@ -58,7 +62,80 @@ private val typography = base.copy(
 /** Style des petits titres de section (« BIBLIOTHÈQUE », « ÉGALISEUR »...). */
 val SectionTitle = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 4.sp)
 
+/** Flat design, jour : aplats bleu très clair, texte bleu nuit (pack autoradio). */
+private val flatDay = lightColorScheme(
+    primary = FlatColors.DayAccent,
+    onPrimary = Color.White,
+    primaryContainer = FlatColors.DaySelected,
+    onPrimaryContainer = Color(0xFF0E3A73),
+    secondary = Color(0xFF4A5566),
+    onSecondary = Color.White,
+    secondaryContainer = FlatColors.DaySelected,
+    onSecondaryContainer = FlatColors.DayText,
+    tertiary = FlatColors.DayAccent,
+    background = FlatColors.DayBackground,
+    onBackground = FlatColors.DayText,
+    surface = FlatColors.DayPanel,
+    onSurface = FlatColors.DayText,
+    surfaceVariant = Color(0xFFE3ECF7),
+    onSurfaceVariant = FlatColors.DayTextSoft,
+    surfaceContainerLowest = Color.White,
+    surfaceContainerLow = FlatColors.DayPanel,
+    surfaceContainer = FlatColors.DayPanel,
+    surfaceContainerHigh = Color(0xFFE8F0FA),
+    surfaceContainerHighest = Color(0xFFE0EAF6),
+    outline = FlatColors.DayBorder,
+    outlineVariant = Color(0xFFD9E4F1),
+)
+
+/** Flat design, nuit : bleu nuit, texte clair, accent bleu doux (pas de halos). */
+private val flatNight = darkColorScheme(
+    primary = FlatColors.NightAccent,
+    onPrimary = FlatColors.NightBackground,
+    primaryContainer = FlatColors.NightSelected,
+    onPrimaryContainer = FlatColors.NightText,
+    secondary = FlatColors.NightTextSoft,
+    onSecondary = FlatColors.NightBackground,
+    secondaryContainer = FlatColors.NightSelected,
+    onSecondaryContainer = FlatColors.NightText,
+    tertiary = FlatColors.NightAccent,
+    background = FlatColors.NightBackground,
+    onBackground = FlatColors.NightText,
+    surface = FlatColors.NightPanel,
+    onSurface = FlatColors.NightText,
+    surfaceVariant = Color(0xFF1E3250),
+    onSurfaceVariant = FlatColors.NightTextSoft,
+    surfaceContainerLowest = Color(0xFF08101D),
+    surfaceContainerLow = FlatColors.NightPanel,
+    surfaceContainer = FlatColors.NightPanel,
+    surfaceContainerHigh = Color(0xFF1E3250),
+    surfaceContainerHighest = Color(0xFF243B5C),
+    outline = FlatColors.NightBorder,
+    outlineVariant = Color(0xFF22344F),
+)
+
+/** Typographie plus sobre pour le Flat design (pas de capitales très espacées). */
+private val flatTypography = base.copy(
+    labelLarge = base.labelLarge.copy(fontWeight = FontWeight.Medium),
+)
+
 @Composable
 fun LecteurTheme(content: @Composable () -> Unit) {
-    MaterialTheme(colorScheme = colors, typography = typography, content = content)
+    val skin = rememberSkin()
+    val scheme = when {
+        !skin.flat -> colors
+        skin.night -> flatNight
+        else -> flatDay
+    }
+    // Icônes de la barre d'état foncées sur le thème clair
+    val view = LocalView.current
+    if (!view.isInEditMode) {
+        SideEffect {
+            val window = (view.context as? android.app.Activity)?.window ?: return@SideEffect
+            androidx.core.view.WindowCompat.getInsetsController(window, view).isAppearanceLightStatusBars = skin.flatDay
+        }
+    }
+    CompositionLocalProvider(LocalSkin provides skin) {
+        MaterialTheme(colorScheme = scheme, typography = if (skin.flat) flatTypography else typography, content = content)
+    }
 }

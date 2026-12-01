@@ -132,6 +132,8 @@ class VideoPlayerActivity : ComponentActivity() {
     @OptIn(UnstableApi::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        com.exemple.lecteuraudio.ui.SkinSettings.init(this)
+        com.exemple.lecteuraudio.ui.GlassSettings.init(this)
         EqualizerSettings.init(this)
         com.exemple.lecteuraudio.audio.SoundSettings.init(this)
         PlaylistRepository.init(this)

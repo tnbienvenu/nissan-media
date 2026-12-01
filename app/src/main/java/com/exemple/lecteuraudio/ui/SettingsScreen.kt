@@ -183,6 +183,32 @@ fun SettingsScreen(tracks: List<Track>, onBack: () -> Unit) {
         val glass by com.exemple.lecteuraudio.ui.GlassSettings.state.collectAsStateWithLifecycle()
         HorizontalDivider(Modifier.padding(vertical = 12.dp))
         Text("AFFICHAGE", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+        // Thème (skin)
+        val skinState by com.exemple.lecteuraudio.ui.SkinSettings.state.collectAsStateWithLifecycle()
+        Text("Thème", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.padding(top = 8.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(vertical = 6.dp)) {
+            com.exemple.lecteuraudio.ui.SkinSettings.Skin.entries.forEach { sk ->
+                FilterChip(
+                    selected = skinState.skin == sk,
+                    onClick = { com.exemple.lecteuraudio.ui.SkinSettings.update { it.copy(skin = sk) } },
+                    label = { Text(sk.label) },
+                )
+            }
+        }
+        if (skinState.skin == com.exemple.lecteuraudio.ui.SkinSettings.Skin.FLAT) {
+            Text("Flat design : jour, nuit ou automatique (nuit de 19 h à 7 h).",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(vertical = 6.dp)) {
+                com.exemple.lecteuraudio.ui.SkinSettings.Mode.entries.forEach { m ->
+                    FilterChip(
+                        selected = skinState.mode == m,
+                        onClick = { com.exemple.lecteuraudio.ui.SkinSettings.update { it.copy(mode = m) } },
+                        label = { Text(m.label) },
+                    )
+                }
+            }
+        }
         SwitchRow(
             "Effet verre (style iOS 27)",
             "Panneaux translucides posés sur la pochette floutée du titre en cours.",

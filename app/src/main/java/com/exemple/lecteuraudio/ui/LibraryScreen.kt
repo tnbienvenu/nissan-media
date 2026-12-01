@@ -145,7 +145,10 @@ fun MusicSection(
             tracks.isEmpty() -> CenterMessage("Aucun fichier audio trouvé sur l'appareil.", "ACTUALISER") { vm.load() }
             group != null -> GroupDetail(group, player, onBack = { openGroup = null }, onAdd = addTracks)
             else -> Column(Modifier.fillMaxSize()) {
-                ScrollableTabRow(
+                if (LocalSkin.current.flat) {
+                    // Flat design : onglets en segments dans un panneau
+                    SegmentedTabs(LibTab.entries.map { it.label }, tab.ordinal) { tab = LibTab.entries[it] }
+                } else ScrollableTabRow(
                     selectedTabIndex = tab.ordinal,
                     containerColor = androidx.compose.ui.graphics.Color.Transparent,
                     edgePadding = 8.dp,
@@ -510,9 +513,32 @@ fun MiniPlayer(player: PlayerConnection, onOpen: () -> Unit, extended: Boolean =
             }
         }
         // Avancement du titre
-        Box(Modifier.fillMaxWidth().height(2.dp).background(androidx.compose.ui.graphics.Color.White.copy(alpha = 0.12f))) {
+        Box(Modifier.fillMaxWidth().height(2.dp).background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f))) {
             Box(Modifier.fillMaxWidth(progress).height(2.dp).background(MaterialTheme.colorScheme.primary))
         }
     }
     if (showQueue) QueueSheet(player) { showQueue = false }
+}
+
+/** Onglets « segments » du Flat design : un panneau, l'onglet actif sur fond teinté. */
+@Composable
+fun SegmentedTabs(labels: List<String>, selected: Int, onSelect: (Int) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp)
+            .glass(RoundedCornerShape(20.dp)).padding(4.dp),
+    ) {
+        labels.forEachIndexed { i, l ->
+            val on = i == selected
+            Box(
+                Modifier.weight(1f).height(48.dp).clip(RoundedCornerShape(16.dp))
+                    .background(if (on) MaterialTheme.colorScheme.primaryContainer else androidx.compose.ui.graphics.Color.Transparent)
+                    .clickable { onSelect(i) },
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(l, style = MaterialTheme.typography.titleMedium, maxLines = 1,
+                    color = if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal)
+            }
+        }
+    }
 }

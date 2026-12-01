@@ -16,6 +16,14 @@ object ReleaseNotes {
     private val raw = listOf(
         ReleaseNote(
             CURRENT, "01/12/2026", listOf(
+                "Nouveau thème optionnel « Flat design » (Paramètres → Affichage → Thème), d'après le pack de maquettes autoradio.",
+                "Flat design jour (aplats bleu clair, texte bleu nuit), nuit (bleu nuit, texte clair, sans halos) ou Auto (nuit de 19 h à 7 h).",
+                "Flat design en paysage : titre de section en haut, menu latéral avec libellés (Musique, Vidéos, Listes, Égaliseur, Paramètres), onglets en segments.",
+                "Le thème Verre reste le thème par défaut.",
+            )
+        ),
+        ReleaseNote(
+            "1.23", "01/12/2026", listOf(
                 "Écran de lecture en paysage : file d'attente à gauche, lecteur au milieu, pochette à droite.",
                 "Titre du morceau sur deux lignes si besoin ; en-tête de la file d'attente sur une seule ligne.",
                 "Titres réduits à un numéro (« 1 », « 2 ») remplacés par le nom du fichier.",

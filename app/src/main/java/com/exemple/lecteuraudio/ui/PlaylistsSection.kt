@@ -145,7 +145,9 @@ fun PlaylistsSection(
 
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
-            TabRow(
+            if (LocalSkin.current.flat) {
+                SegmentedTabs(listOf("Audio", "Vidéo"), kind.ordinal) { kind = PlaylistKind.entries[it] }
+            } else TabRow(
                 selectedTabIndex = kind.ordinal,
                 containerColor = Color.Transparent,
                 indicator = { positions ->

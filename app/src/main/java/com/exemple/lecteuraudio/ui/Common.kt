@@ -26,6 +26,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.asImageBitmap
@@ -125,7 +126,13 @@ fun Artwork(
         modifier
             .clip(RoundedCornerShape(corner))
             .background(
-                Brush.linearGradient(listOf(Palette.PanneauClair, Palette.BleuSombre.copy(alpha = 0.6f)))
+                LocalSkin.current.let { sk ->
+                    when {
+                        !sk.flat -> Brush.linearGradient(listOf(Palette.PanneauClair, Palette.BleuSombre.copy(alpha = 0.6f)))
+                        sk.night -> Brush.linearGradient(listOf(Color(0xFF1E3250), Color(0xFF2A4670)))
+                        else -> Brush.linearGradient(listOf(Color(0xFFC6DBF3), Color(0xFFA9C7EA)))
+                    }
+                }
             ),
         contentAlignment = Alignment.Center,
     ) {
@@ -133,7 +140,7 @@ fun Artwork(
         if (b != null) {
             Image(b, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
         } else {
-            Icon(placeholder, null, tint = Palette.Gris)
+            Icon(placeholder, null, tint = if (LocalSkin.current.flatDay) Color.White else Palette.Gris)
         }
     }
 }
