@@ -111,7 +111,7 @@ fun HomeScreen(
                     if (section == Section.MUSIQUE && musicGranted) {
                         RailItem(Icons.Rounded.Search, "Chercher", searchOpen) { searchOpen = !searchOpen }
                     }
-                    RailItem(Icons.Rounded.Equalizer, "Égaliseur", false, onOpenEqualizer)
+                    RailItem(Icons.Rounded.Equalizer, "Égaliseur", false, onClick = onOpenEqualizer)
                     Box {
                         var menu by remember { mutableStateOf(false) }
                         RailItem(Icons.Rounded.MoreVert, "Plus", false) { menu = true }
