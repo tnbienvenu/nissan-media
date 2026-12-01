@@ -153,18 +153,19 @@ fun NowPlayingScreen(
                     }
                     QueuePanel(player, Modifier.fillMaxSize(), light = true, accent = pc.accent)
                 }
-                // Autoradio : grande pochette à gauche des commandes
+                // Autoradio : commandes au milieu, grande pochette à droite
                 Column(
                     Modifier.weight(0.62f).fillMaxHeight().padding(end = 12.dp, top = 4.dp, bottom = 10.dp),
                 ) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) { topIcons() }
+                    // Lecteur au milieu, pochette à droite
                     Row(Modifier.weight(1f).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        BigArtwork(player, showSpectrum,
-                            Modifier.fillMaxHeight(0.92f).aspectRatio(1f, matchHeightConstraintsFirst = true))
-                        Spacer(Modifier.width(16.dp))
                         Controls(player, currentTrack, pc.accent,
                             Modifier.weight(1f).frostedGlass(RoundedCornerShape(26.dp)).padding(horizontal = 10.dp, vertical = 10.dp),
                             compact = true, onQueue = null)
+                        Spacer(Modifier.width(16.dp))
+                        BigArtwork(player, showSpectrum,
+                            Modifier.fillMaxHeight(0.92f).aspectRatio(1f, matchHeightConstraintsFirst = true))
                     }
                 }
             }
@@ -369,8 +370,8 @@ private fun Controls(player: PlayerConnection, track: Track?, accent: Color, mod
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         Text(
             player.metadata.title?.toString() ?: "Aucune piste",
-            style = if (compact) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.headlineMedium,
-            color = Ink, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
+            style = if (compact) MaterialTheme.typography.titleLarge else MaterialTheme.typography.headlineMedium,
+            color = Ink, maxLines = if (compact) 2 else 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
         )
         Text(
             listOfNotNull(player.metadata.artist, player.metadata.albumTitle).joinToString("  ·  "),
