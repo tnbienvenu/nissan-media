@@ -16,6 +16,13 @@ object ReleaseNotes {
     private val raw = listOf(
         ReleaseNote(
             CURRENT, "01/12/2026", listOf(
+                "Écran de lecture en paysage : file d'attente à gauche, lecteur au milieu, pochette à droite.",
+                "Titre du morceau sur deux lignes si besoin ; en-tête de la file d'attente sur une seule ligne.",
+                "Titres réduits à un numéro (« 1 », « 2 ») remplacés par le nom du fichier.",
+            )
+        ),
+        ReleaseNote(
+            "1.22", "01/12/2026", listOf(
                 "Autoradio (paysage) : onglets Musique, Vidéos, Listes, Recherche, Égaliseur et Plus en colonne à gauche ; plus de titre en haut, deux fois plus de titres visibles.",
                 "Mini-lecteur pleine largeur avec précédent, lecture et suivant ; il n'est plus recouvert par la barre d'onglets.",
                 "Écran de lecture en paysage : grande pochette à gauche des commandes, file d'attente réduite à 38 % de la largeur.",

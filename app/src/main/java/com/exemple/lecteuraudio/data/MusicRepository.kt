@@ -91,7 +91,19 @@ object MusicRepository {
                 val tagArtist = c.getString(iArtist)?.takeUnless { it.isBlank() || it == "<unknown>" }
                 var title = c.getString(iTitle)?.takeUnless { it.isBlank() } ?: "Sans titre"
                 var artist = tagArtist ?: "Artiste inconnu"
-                if (tagArtist == null) {
+                var fromFile = false
+                // Titre réduit à un numéro (« 1 », « 02 ») : on prend le nom du fichier
+                if (title.matches(Regex("\\d{1,3}"))) {
+                    val path = c.getString(iData)
+                    val base = path?.substringAfterLast('/')?.substringBeforeLast('.')
+                    if (!base.isNullOrBlank() && !base.matches(Regex("\\d{1,3}"))) {
+                        val guess = FileNameTags.parse(base)
+                        title = guess.title.ifEmpty { title }
+                        if (tagArtist == null) guess.artist?.let { artist = it }
+                        fromFile = true
+                    }
+                }
+                if (tagArtist == null && !fromFile) {
                     // Pas de tags : titre et artiste déduits du nom de fichier
                     val guess = FileNameTags.parse(title)
                     title = guess.title.ifEmpty { title }

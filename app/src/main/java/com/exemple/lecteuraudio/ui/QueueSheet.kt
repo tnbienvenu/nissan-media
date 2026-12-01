@@ -15,6 +15,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
@@ -70,12 +71,15 @@ fun QueuePanel(player: PlayerConnection, modifier: Modifier = Modifier, light: B
     }
     Column(modifier) {
         Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("File d'attente", style = MaterialTheme.typography.titleMedium, color = cSub, modifier = Modifier.weight(1f))
+            Text("File d'attente", style = MaterialTheme.typography.titleMedium, color = cSub, modifier = Modifier.weight(1f),
+                maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(
                 if (player.queue.isEmpty()) "0" else "${player.currentIndex + 1}/${player.queue.size}",
                 style = MaterialTheme.typography.labelLarge, color = cText,
             )
-            TextButton(onClick = { saving = true }, enabled = player.queue.isNotEmpty()) { Text("ENREGISTRER", color = cCur) }
+            IconButton(onClick = { saving = true }, enabled = player.queue.isNotEmpty()) {
+                Icon(Icons.AutoMirrored.Rounded.PlaylistAdd, "Enregistrer la file comme liste", tint = cCur)
+            }
         }
         LazyColumn(state = listState, modifier = Modifier.fillMaxWidth().weight(1f)) {
             itemsIndexed(player.queue) { index, entry ->
