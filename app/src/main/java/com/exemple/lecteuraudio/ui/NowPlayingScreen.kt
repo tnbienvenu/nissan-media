@@ -129,7 +129,7 @@ fun NowPlayingScreen(
 
     BoxWithConstraints(Modifier.fillMaxSize().background(pc.bottom)) {
         // Pochette floutée qui transparaît sous le pastel (verre iOS 27)
-        PastelArtLayer(player.currentUri)
+        if (!LocalSkin.current.flatNight) PastelArtLayer(player.currentUri)
         val landscape = maxWidth > maxHeight
         if (landscape) {
             // Style Samsung Music (écran de voiture) : file d'attente sur fond clair à gauche,
@@ -151,7 +151,7 @@ fun NowPlayingScreen(
                     IconButton(onClick = onBack) {
                         Icon(Icons.Rounded.KeyboardArrowDown, "Fermer", Modifier.size(30.dp), tint = Color(0xFF1B1D22))
                     }
-                    QueuePanel(player, Modifier.fillMaxSize(), light = true, accent = pc.accent)
+                    QueuePanel(player, Modifier.fillMaxSize(), light = !LocalSkin.current.flatNight, accent = pc.accent)
                 }
                 // Autoradio : commandes au milieu, grande pochette à droite
                 Column(
@@ -204,9 +204,9 @@ fun NowPlayingScreen(
     if (showQueue) QueueSheet(player) { showQueue = false }
 }
 
-/** Encre (texte foncé) sur le fond pastel. */
-private val Ink = Color(0xFF1B2330)
-private val InkSoft = Color(0xFF4A5566)
+/** Encre : texte foncé sur le pastel, clair sur le thème Flat nuit. */
+private val Ink: Color @Composable get() = if (LocalSkin.current.flatNight) FlatColors.NightText else Color(0xFF1B2330)
+private val InkSoft: Color @Composable get() = if (LocalSkin.current.flatNight) FlatColors.NightTextSoft else Color(0xFF4A5566)
 
 /** Couleurs de l'écran de lecture : bleu pastel, teinté en haut par la couleur de la pochette. */
 private data class PastelColors(val top: Color, val middle: Color, val bottom: Color, val accent: Color)
@@ -216,17 +216,25 @@ private fun hsl(h: Float, s: Float, l: Float) = Color(androidx.core.graphics.Col
 /** Sans pochette (ou pochette grise) : tout en bleu pastel Nissan. */
 private val PastelBlue = PastelColors(hsl(212f, 0.55f, 0.86f), hsl(212f, 0.58f, 0.90f), hsl(212f, 0.50f, 0.94f), hsl(212f, 0.70f, 0.45f))
 
+/** Variante nuit (Flat design) : bleu nuit, teinte de la pochette discrète en haut, accent clair lisible. */
+private val NightBlue = PastelColors(hsl(214f, 0.45f, 0.17f), FlatColors.NightBackground, FlatColors.NightBackground, FlatColors.NightAccent)
+
 @Composable
 private fun rememberPastelColors(uri: android.net.Uri?): PastelColors {
     val context = LocalContext.current
     val coverVersion by CoverStore.version.collectAsStateWithLifecycle()
-    val target by produceState(PastelBlue, uri, coverVersion) {
+    val night = LocalSkin.current.flatNight
+    val base = if (night) NightBlue else PastelBlue
+    val target by produceState(base, uri, coverVersion, night) {
         val bmp = loadArtwork(context, uri, 160)
-        value = if (bmp == null) PastelBlue else withContext(Dispatchers.Default) {
+        value = if (bmp == null) base else withContext(Dispatchers.Default) {
             val p = androidx.palette.graphics.Palette.from(bmp.asAndroidBitmap()).maximumColorCount(24).generate()
             val sw = p.vibrantSwatch ?: p.dominantSwatch ?: p.mutedSwatch
             val hslv = sw?.hsl
-            if (hslv == null || hslv[1] < 0.15f) PastelBlue else {
+            if (hslv == null || hslv[1] < 0.15f) base else if (night) {
+                val h = hslv[0]
+                PastelColors(hsl(h, 0.40f, 0.18f), base.middle, base.bottom, hsl(h, 0.75f, 0.70f))
+            } else {
                 val h = hslv[0]
                 // Jaunes et dorés assombris pour rester lisibles sur fond clair
                 val accentL = if (h > 35f && h < 75f) 0.38f else 0.45f
@@ -446,7 +454,8 @@ private fun Controls(player: PlayerConnection, track: Track?, accent: Color, mod
                 modifier = Modifier.size(if (compact) 68.dp else 76.dp).shadow(10.dp, CircleShape).background(accent, CircleShape)) {
                 Icon(
                     if (player.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                    "Lecture", modifier = Modifier.size(if (compact) 44.dp else 50.dp), tint = Color.White,
+                    "Lecture", modifier = Modifier.size(if (compact) 44.dp else 50.dp),
+                    tint = if (LocalSkin.current.flatNight) FlatColors.NightBackground else Color.White,
                 )
             }
             IconButton(onClick = player::next, modifier = Modifier.size(64.dp)) {
@@ -474,6 +483,7 @@ private fun ThinSeekBar(
     modifier: Modifier = Modifier,
 ) {
     var active by remember { mutableStateOf(false) }
+    val trackColor = Ink.copy(alpha = 0.15f)
     val seeking by androidx.compose.runtime.rememberUpdatedState(onSeeking)
     val done by androidx.compose.runtime.rememberUpdatedState(onSeekDone)
     androidx.compose.foundation.Canvas(
@@ -493,7 +503,7 @@ private fun ThinSeekBar(
         val y = size.height / 2
         val x = r + (size.width - 2 * r) * fraction
         val w = 4.dp.toPx()
-        drawLine(Ink.copy(alpha = 0.15f), Offset(r, y), Offset(size.width - r, y), w, StrokeCap.Round)
+        drawLine(trackColor, Offset(r, y), Offset(size.width - r, y), w, StrokeCap.Round)
         drawLine(color, Offset(r, y), Offset(x, y), w, StrokeCap.Round)
         drawCircle(color, r, Offset(x, y))
     }

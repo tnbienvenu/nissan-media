@@ -77,6 +77,7 @@ class MainActivity : ComponentActivity() {
         com.exemple.lecteuraudio.data.LibrarySettings.init(this)
         com.exemple.lecteuraudio.data.PlayStats.init(this)
         com.exemple.lecteuraudio.ui.GlassSettings.init(this)
+        com.exemple.lecteuraudio.ui.SkinSettings.init(this)
         setContent { LecteurTheme { App(player) } }
     }
 

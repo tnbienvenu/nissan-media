@@ -61,6 +61,12 @@ object GlassSettings {
 /** Fond d'écran : pochette en cours très floue et assombrie (dégradé bleu Nissan sans pochette). */
 @Composable
 fun GlassBackdrop(uri: Uri?, modifier: Modifier = Modifier) {
+    val skin = LocalSkin.current
+    if (skin.flat) {
+        // Flat design : simple aplat, sans pochette floutée
+        Box(modifier.fillMaxSize().background(skin.background))
+        return
+    }
     val glass by GlassSettings.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val coverVersion by CoverStore.version.collectAsStateWithLifecycle()
@@ -106,6 +112,7 @@ fun GlassBackdrop(uri: Uri?, modifier: Modifier = Modifier) {
  * reflet clair sur le bord haut, liseré plus sombre en bas.
  */
 fun Modifier.glass(shape: Shape = RoundedCornerShape(20.dp), strong: Boolean = false): Modifier = composed {
+    LocalSkin.current.let { sk -> if (sk.flat) return@composed this.flatPanel(shape, sk) }
     val s by GlassSettings.state.collectAsStateWithLifecycle()
     if (!s.enabled) {
         return@composed this.clip(shape).background(Palette.Panneau).border(1.dp, Color(0xFF2A3340), shape)
@@ -140,6 +147,7 @@ fun Modifier.glassCircle(): Modifier = glass(androidx.compose.foundation.shape.C
  * vue à travers le verre d'iOS 27. Plus le réglage est « teinté », plus il est opaque.
  */
 fun Modifier.frostedGlass(shape: Shape = RoundedCornerShape(24.dp)): Modifier = composed {
+    LocalSkin.current.let { sk -> if (sk.flat) return@composed this.flatPanel(shape, sk) }
     val s by GlassSettings.state.collectAsStateWithLifecycle()
     val a = if (s.enabled) 0.50f + 0.40f * s.tint else 0.95f
     this
@@ -158,6 +166,7 @@ fun Modifier.frostedGlass(shape: Shape = RoundedCornerShape(24.dp)): Modifier = 
 
 /** Verre incolore : laisse passer la couleur de la pochette, seulement éclairci et bordé de lumière. */
 fun Modifier.clearGlass(shape: Shape = RoundedCornerShape(28.dp)): Modifier = composed {
+    LocalSkin.current.let { sk -> if (sk.flat) return@composed this.flatPanel(shape, sk) }
     val s by GlassSettings.state.collectAsStateWithLifecycle()
     val a = if (s.enabled) 0.10f + 0.12f * s.tint else 0.18f
     this
@@ -175,3 +184,7 @@ fun Modifier.clearGlass(shape: Shape = RoundedCornerShape(28.dp)): Modifier = co
             shape,
         )
 }
+
+/** Panneau « Flat design » : aplat uni, liseré fin, sans reflet ni transparence. */
+fun Modifier.flatPanel(shape: Shape, skin: SkinColors): Modifier =
+    this.clip(shape).background(skin.panel).border(1.dp, skin.panelBorder, shape)

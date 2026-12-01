@@ -97,7 +97,45 @@ fun HomeScreen(
     }
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        if (maxWidth > maxHeight) {
+        if (maxWidth > maxHeight && LocalSkin.current.flat) {
+            // Flat design (pack autoradio) : titre de section en haut, menu latéral avec libellés
+            Column(Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 6.dp)) {
+                Row(Modifier.fillMaxWidth().padding(start = 12.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(section.title.lowercase().replaceFirstChar { it.uppercase() },
+                        style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.weight(1f))
+                    if (section == Section.MUSIQUE && musicGranted) {
+                        IconButton(onClick = { searchOpen = !searchOpen }, modifier = Modifier.size(56.dp)) {
+                            Icon(Icons.Rounded.Search, "Rechercher", modifier = Modifier.size(28.dp))
+                        }
+                    }
+                    Box {
+                        var menu by remember { mutableStateOf(false) }
+                        IconButton(onClick = { menu = true }, modifier = Modifier.size(56.dp)) {
+                            Icon(Icons.Rounded.MoreVert, "Menu", modifier = Modifier.size(28.dp))
+                        }
+                        HomeMenu(menu, { menu = false }, onOpenSettings, onOpenAbout)
+                    }
+                }
+                Row(Modifier.weight(1f).fillMaxWidth()) {
+                    Column(
+                        Modifier.width(176.dp).fillMaxHeight().glass(RoundedCornerShape(24.dp)).padding(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Section.entries.forEach { s ->
+                            FlatMenuItem(s.icon, s.label.lowercase().replaceFirstChar { it.uppercase() }, section == s) { section = s }
+                        }
+                        FlatMenuItem(Icons.Rounded.Equalizer, "Égaliseur", false, onOpenEqualizer)
+                        FlatMenuItem(Icons.Rounded.Settings, "Paramètres", false, onOpenSettings)
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f).fillMaxHeight()) {
+                        content(Modifier.weight(1f).fillMaxWidth())
+                        MiniPlayer(player, onOpenPlayer, extended = true)
+                    }
+                }
+            }
+        } else if (maxWidth > maxHeight) {
             // Autoradio (paysage) : onglets en colonne à gauche, pas de titre, mini-lecteur pleine largeur
             Row(Modifier.fillMaxSize().padding(8.dp)) {
                 Column(
@@ -127,7 +165,10 @@ fun HomeScreen(
         } else {
             Column(
                 Modifier.fillMaxSize().background(
-                    Brush.verticalGradient(0f to Palette.BleuSombre.copy(alpha = 0.35f), 0.3f to Color.Transparent)
+                    Brush.verticalGradient(
+                0f to (if (LocalSkin.current.flat) Color.Transparent else Palette.BleuSombre.copy(alpha = 0.35f)),
+                0.3f to Color.Transparent,
+            )
                 )
             ) {
                 Row(
@@ -203,5 +244,27 @@ private fun HomeMenu(open: Boolean, onDismiss: () -> Unit, onOpenSettings: () ->
             leadingIcon = { Icon(Icons.Rounded.Info, null) },
             onClick = { onDismiss(); onOpenAbout() },
         )
+    }
+}
+
+/** Entrée du menu latéral Flat design : icône + libellé, ligne pleine largeur, 56 dp de haut. */
+@Composable
+private fun FlatMenuItem(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    val color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+    Row(
+        Modifier.fillMaxWidth().height(56.dp).clip(RoundedCornerShape(16.dp))
+            .background(if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent)
+            .clickable(onClick = onClick).padding(horizontal = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(icon, null, tint = color, modifier = Modifier.size(26.dp))
+        Spacer(Modifier.width(12.dp))
+        Text(label, style = MaterialTheme.typography.titleMedium, color = color,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1)
     }
 }
