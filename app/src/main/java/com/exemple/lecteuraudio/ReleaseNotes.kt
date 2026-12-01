@@ -15,7 +15,16 @@ object ReleaseNotes {
 
     private val raw = listOf(
         ReleaseNote(
-            CURRENT, "30/11/2026", listOf(
+            CURRENT, "01/12/2026", listOf(
+                "Autoradio (paysage) : onglets Musique, Vidéos, Listes, Recherche, Égaliseur et Plus en colonne à gauche ; plus de titre en haut, deux fois plus de titres visibles.",
+                "Mini-lecteur pleine largeur avec précédent, lecture et suivant ; il n'est plus recouvert par la barre d'onglets.",
+                "Écran de lecture en paysage : grande pochette à gauche des commandes, file d'attente réduite à 38 % de la largeur.",
+                "Barre de progression fine à petit curseur rond (toucher ou glisser pour avancer).",
+                "Fichiers sans tags : titre et artiste déduits du nom de fichier (« 13 Tu es puissant - Deborah Lukalu » → « Tu es puissant », Deborah Lukalu).",
+            )
+        ),
+        ReleaseNote(
+            "1.20", "30/11/2026", listOf(
                 "Écran de lecture bleu pastel : le haut prend une teinte pastel de la couleur de la pochette, puis se fond dans le bleu ; tout bleu pastel sans pochette.",
                 "Texte foncé, commandes et file d'attente (paysage) sur verre blanc translucide (style iOS 27), pochette floutée en transparence.",
                 "Barre de progression, cœur et bouton Lecture à la couleur de la pochette.",

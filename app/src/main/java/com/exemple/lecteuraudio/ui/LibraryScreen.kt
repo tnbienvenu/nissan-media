@@ -4,6 +4,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.automirrored.rounded.Sort
 import androidx.compose.material3.ScrollableTabRow
@@ -456,7 +457,7 @@ private fun GroupDetail(
 }
 
 @Composable
-fun MiniPlayer(player: PlayerConnection, onOpen: () -> Unit) {
+fun MiniPlayer(player: PlayerConnection, onOpen: () -> Unit, extended: Boolean = false) {
     if (!player.hasMedia) return
     var showQueue by remember { mutableStateOf(false) }
     var progress by remember { mutableStateOf(0f) }
@@ -488,11 +489,21 @@ fun MiniPlayer(player: PlayerConnection, onOpen: () -> Unit) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
             }
-            IconButton(onClick = player::togglePlay, modifier = Modifier.size(52.dp)) {
+            if (extended) {
+                IconButton(onClick = player::previous, modifier = Modifier.size(56.dp)) {
+                    Icon(Icons.Rounded.SkipPrevious, "Précédent", modifier = Modifier.size(34.dp))
+                }
+            }
+            IconButton(onClick = player::togglePlay, modifier = Modifier.size(if (extended) 60.dp else 52.dp)) {
                 Icon(
                     if (player.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                    "Lecture", modifier = Modifier.size(34.dp),
+                    "Lecture", modifier = Modifier.size(if (extended) 40.dp else 34.dp),
                 )
+            }
+            if (extended) {
+                IconButton(onClick = player::next, modifier = Modifier.size(56.dp)) {
+                    Icon(Icons.Rounded.SkipNext, "Suivant", modifier = Modifier.size(34.dp))
+                }
             }
             IconButton(onClick = { showQueue = true }, modifier = Modifier.size(52.dp)) {
                 Icon(Icons.AutoMirrored.Rounded.QueueMusic, "File d'attente", modifier = Modifier.size(28.dp))

@@ -86,6 +86,11 @@ import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.compositeOver
@@ -140,7 +145,7 @@ fun NowPlayingScreen(
                 )
             ) {
                 Column(
-                    Modifier.weight(1f).fillMaxHeight().padding(10.dp)
+                    Modifier.weight(0.38f).fillMaxHeight().padding(10.dp)
                         .frostedGlass(RoundedCornerShape(28.dp)).padding(start = 4.dp, top = 4.dp)
                 ) {
                     IconButton(onClick = onBack) {
@@ -148,16 +153,19 @@ fun NowPlayingScreen(
                     }
                     QueuePanel(player, Modifier.fillMaxSize(), light = true, accent = pc.accent)
                 }
+                // Autoradio : grande pochette à gauche des commandes
                 Column(
-                    Modifier.weight(1f).fillMaxHeight().padding(horizontal = 16.dp, vertical = 6.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
+                    Modifier.weight(0.62f).fillMaxHeight().padding(end = 12.dp, top = 4.dp, bottom = 10.dp),
                 ) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) { topIcons() }
-                    BigArtwork(player, showSpectrum, Modifier.weight(1f).aspectRatio(1f, matchHeightConstraintsFirst = true))
-                    Spacer(Modifier.height(10.dp))
-                    Controls(player, currentTrack, pc.accent,
-                        Modifier.fillMaxWidth().frostedGlass(RoundedCornerShape(26.dp)).padding(horizontal = 8.dp, vertical = 6.dp),
-                        compact = true, onQueue = null)
+                    Row(Modifier.weight(1f).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        BigArtwork(player, showSpectrum,
+                            Modifier.fillMaxHeight(0.92f).aspectRatio(1f, matchHeightConstraintsFirst = true))
+                        Spacer(Modifier.width(16.dp))
+                        Controls(player, currentTrack, pc.accent,
+                            Modifier.weight(1f).frostedGlass(RoundedCornerShape(26.dp)).padding(horizontal = 10.dp, vertical = 10.dp),
+                            compact = true, onQueue = null)
+                    }
                 }
             }
         } else {
@@ -402,19 +410,15 @@ private fun Controls(player: PlayerConnection, track: Track?, accent: Color, mod
             }
         }
 
-        Slider(
-            value = (dragging ?: position.toFloat()).coerceIn(0f, duration),
-            onValueChange = { dragging = it },
-            onValueChangeFinished = {
+        ThinSeekBar(
+            fraction = ((dragging ?: position.toFloat()) / duration).coerceIn(0f, 1f),
+            color = accent,
+            onSeeking = { f -> dragging = f * duration },
+            onSeekDone = {
                 dragging?.let { player.seekTo(it.toLong()) }
                 dragging = null
             },
-            valueRange = 0f..duration,
-            colors = SliderDefaults.colors(
-                thumbColor = accent,
-                activeTrackColor = accent,
-                inactiveTrackColor = Ink.copy(alpha = 0.15f),
-            ),
+            modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
         )
         val shown = dragging?.toLong() ?: position
         Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp)) {
@@ -457,4 +461,39 @@ private fun Controls(player: PlayerConnection, track: Track?, accent: Color, mod
         }
     }
     addRequest?.let { AddToPlaylistDialog(it) { addRequest = null } }
+}
+
+/** Barre de progression fine (4 dp) à petit curseur rond, style Samsung Music. Glisser ou toucher pour aller à un endroit. */
+@Composable
+private fun ThinSeekBar(
+    fraction: Float,
+    color: Color,
+    onSeeking: (Float) -> Unit,
+    onSeekDone: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var active by remember { mutableStateOf(false) }
+    val seeking by androidx.compose.runtime.rememberUpdatedState(onSeeking)
+    val done by androidx.compose.runtime.rememberUpdatedState(onSeekDone)
+    androidx.compose.foundation.Canvas(
+        modifier.height(28.dp)
+            .pointerInput(Unit) {
+                detectTapGestures(onTap = { o -> seeking((o.x / size.width).coerceIn(0f, 1f)); done() })
+            }
+            .pointerInput(Unit) {
+                detectHorizontalDragGestures(
+                    onDragStart = { o -> active = true; seeking((o.x / size.width).coerceIn(0f, 1f)) },
+                    onDragEnd = { active = false; done() },
+                    onDragCancel = { active = false; done() },
+                ) { c, _ -> c.consume(); seeking((c.position.x / size.width).coerceIn(0f, 1f)) }
+            }
+    ) {
+        val r = (if (active) 9.dp else 7.dp).toPx()
+        val y = size.height / 2
+        val x = r + (size.width - 2 * r) * fraction
+        val w = 4.dp.toPx()
+        drawLine(Ink.copy(alpha = 0.15f), Offset(r, y), Offset(size.width - r, y), w, StrokeCap.Round)
+        drawLine(color, Offset(r, y), Offset(x, y), w, StrokeCap.Round)
+        drawCircle(color, r, Offset(x, y))
+    }
 }
