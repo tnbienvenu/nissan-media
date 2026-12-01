@@ -88,12 +88,19 @@ object MusicRepository {
             val iGenre = if (Build.VERSION.SDK_INT >= 30) c.getColumnIndex(MediaStore.Audio.Media.GENRE) else -1
             while (c.moveToNext()) {
                 val id = c.getLong(iId)
-                val artist = c.getString(iArtist)
-                    ?.takeUnless { it.isBlank() || it == "<unknown>" } ?: "Artiste inconnu"
+                val tagArtist = c.getString(iArtist)?.takeUnless { it.isBlank() || it == "<unknown>" }
+                var title = c.getString(iTitle)?.takeUnless { it.isBlank() } ?: "Sans titre"
+                var artist = tagArtist ?: "Artiste inconnu"
+                if (tagArtist == null) {
+                    // Pas de tags : titre et artiste déduits du nom de fichier
+                    val guess = FileNameTags.parse(title)
+                    title = guess.title.ifEmpty { title }
+                    guess.artist?.let { artist = it }
+                }
                 result += Track(
                     id = id,
                     uri = ContentUris.withAppendedId(collection, id),
-                    title = c.getString(iTitle) ?: "Sans titre",
+                    title = title,
                     artist = artist,
                     album = c.getString(iAlbum)?.takeUnless { it.isBlank() } ?: "Album inconnu",
                     albumId = c.getLong(iAlbumId),

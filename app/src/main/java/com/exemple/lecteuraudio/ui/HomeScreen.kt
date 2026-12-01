@@ -2,6 +2,12 @@ package com.exemple.lecteuraudio.ui
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.background
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.WindowInsets
@@ -76,44 +82,8 @@ fun HomeScreen(
         context.startActivity(VideoPlayerActivity.intent(context, list, index))
     }
 
-    Column(
-        Modifier.fillMaxSize().background(
-            Brush.verticalGradient(0f to Palette.BleuSombre.copy(alpha = 0.35f), 0.3f to Color.Transparent)
-        )
-    ) {
-        Row(
-            Modifier.fillMaxWidth().padding(start = 20.dp, end = 4.dp, top = 10.dp, bottom = 2.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text("Nissan Média", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Medium,
-                modifier = Modifier.weight(1f))
-            if (section == Section.MUSIQUE && musicGranted) {
-                IconButton(onClick = { searchOpen = !searchOpen }) { Icon(Icons.Rounded.Search, "Rechercher") }
-            }
-            IconButton(onClick = onOpenEqualizer) {
-                Icon(Icons.Rounded.Equalizer, "Égaliseur")
-            }
-            Box {
-                var menu by remember { mutableStateOf(false) }
-                IconButton(onClick = { menu = true }) {
-                    Icon(Icons.Rounded.MoreVert, "Menu", tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                    DropdownMenuItem(
-                        text = { Text("Paramètres") },
-                        leadingIcon = { Icon(Icons.Rounded.Settings, null) },
-                        onClick = { menu = false; onOpenSettings() },
-                    )
-                    DropdownMenuItem(
-                        text = { Text("À propos") },
-                        leadingIcon = { Icon(Icons.Rounded.Info, null) },
-                        onClick = { menu = false; onOpenAbout() },
-                    )
-                }
-            }
-        }
-
-        Box(Modifier.weight(1f).fillMaxWidth()) {
+    val content: @Composable (Modifier) -> Unit = { m ->
+        Box(m) {
             when (section) {
                 Section.MUSIQUE ->
                     if (musicGranted) MusicSection(vm, player, { addRequest = it }, searchOpen, onCloseSearch = { searchOpen = false })
@@ -124,34 +94,114 @@ fun HomeScreen(
                 Section.LISTES -> PlaylistsSection(vm, player, playVideos)
             }
         }
+    }
 
-        MiniPlayer(player, onOpenPlayer)
-
-        // Barre d'onglets flottante en verre
-        NavigationBar(
-            containerColor = Color.Transparent,
-            tonalElevation = 0.dp,
-            windowInsets = WindowInsets(0),
-            modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp, top = 2.dp)
-                .glass(RoundedCornerShape(32.dp)).height(68.dp),
-        ) {
-            Section.entries.forEach { s ->
-                NavigationBarItem(
-                    selected = section == s,
-                    onClick = { section = s },
-                    icon = { Icon(s.icon, null) },
-                    label = { Text(s.label, style = MaterialTheme.typography.labelSmall) },
-                    colors = NavigationBarItemDefaults.colors(
-                        selectedIconColor = MaterialTheme.colorScheme.primary,
-                        selectedTextColor = MaterialTheme.colorScheme.primary,
-                        indicatorColor = MaterialTheme.colorScheme.primaryContainer,
-                        unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                        unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                    ),
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        if (maxWidth > maxHeight) {
+            // Autoradio (paysage) : onglets en colonne à gauche, pas de titre, mini-lecteur pleine largeur
+            Row(Modifier.fillMaxSize().padding(8.dp)) {
+                Column(
+                    Modifier.width(96.dp).fillMaxHeight().glass(RoundedCornerShape(26.dp)).padding(vertical = 6.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.SpaceEvenly,
+                ) {
+                    Section.entries.forEach { s ->
+                        RailItem(s.icon, s.label, section == s) { section = s }
+                    }
+                    if (section == Section.MUSIQUE && musicGranted) {
+                        RailItem(Icons.Rounded.Search, "Chercher", searchOpen) { searchOpen = !searchOpen }
+                    }
+                    RailItem(Icons.Rounded.Equalizer, "Égaliseur", false, onOpenEqualizer)
+                    Box {
+                        var menu by remember { mutableStateOf(false) }
+                        RailItem(Icons.Rounded.MoreVert, "Plus", false) { menu = true }
+                        HomeMenu(menu, { menu = false }, onOpenSettings, onOpenAbout)
+                    }
+                }
+                Spacer(Modifier.width(8.dp))
+                Column(Modifier.weight(1f).fillMaxHeight()) {
+                    content(Modifier.weight(1f).fillMaxWidth())
+                    MiniPlayer(player, onOpenPlayer, extended = true)
+                }
+            }
+        } else {
+            Column(
+                Modifier.fillMaxSize().background(
+                    Brush.verticalGradient(0f to Palette.BleuSombre.copy(alpha = 0.35f), 0.3f to Color.Transparent)
                 )
+            ) {
+                Row(
+                    Modifier.fillMaxWidth().padding(start = 20.dp, end = 4.dp, top = 10.dp, bottom = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text("Nissan Média", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Medium,
+                        modifier = Modifier.weight(1f))
+                    if (section == Section.MUSIQUE && musicGranted) {
+                        IconButton(onClick = { searchOpen = !searchOpen }) { Icon(Icons.Rounded.Search, "Rechercher") }
+                    }
+                    IconButton(onClick = onOpenEqualizer) { Icon(Icons.Rounded.Equalizer, "Égaliseur") }
+                    Box {
+                        var menu by remember { mutableStateOf(false) }
+                        IconButton(onClick = { menu = true }) {
+                            Icon(Icons.Rounded.MoreVert, "Menu", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        HomeMenu(menu, { menu = false }, onOpenSettings, onOpenAbout)
+                    }
+                }
+                content(Modifier.weight(1f).fillMaxWidth())
+                MiniPlayer(player, onOpenPlayer)
+                // Barre d'onglets flottante en verre (hauteur fixe : ne recouvre plus le mini-lecteur)
+                Row(
+                    Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 8.dp, top = 2.dp)
+                        .glass(RoundedCornerShape(32.dp)).height(64.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Section.entries.forEach { s ->
+                        RailItem(s.icon, s.label, section == s, Modifier.weight(1f)) { section = s }
+                    }
+                }
             }
         }
     }
 
     addRequest?.let { req -> AddToPlaylistDialog(req) { addRequest = null } }
+}
+
+/** Onglet (barre du bas ou colonne de gauche) : icône + libellé, grande zone tactile. */
+@Composable
+private fun RailItem(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    label: String,
+    selected: Boolean,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
+    val color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+    Column(
+        modifier.clip(RoundedCornerShape(18.dp)).clickable(onClick = onClick).padding(horizontal = 6.dp, vertical = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Box(
+            Modifier.clip(RoundedCornerShape(14.dp))
+                .background(if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent)
+                .padding(horizontal = 14.dp, vertical = 4.dp)
+        ) { Icon(icon, null, tint = color, modifier = Modifier.size(26.dp)) }
+        Text(label, style = MaterialTheme.typography.labelMedium, color = color, maxLines = 1)
+    }
+}
+
+@Composable
+private fun HomeMenu(open: Boolean, onDismiss: () -> Unit, onOpenSettings: () -> Unit, onOpenAbout: () -> Unit) {
+    DropdownMenu(expanded = open, onDismissRequest = onDismiss) {
+        DropdownMenuItem(
+            text = { Text("Paramètres") },
+            leadingIcon = { Icon(Icons.Rounded.Settings, null) },
+            onClick = { onDismiss(); onOpenSettings() },
+        )
+        DropdownMenuItem(
+            text = { Text("À propos") },
+            leadingIcon = { Icon(Icons.Rounded.Info, null) },
+            onClick = { onDismiss(); onOpenAbout() },
+        )
+    }
 }
