@@ -96,7 +96,13 @@ class SpectrumAnalyzer(private val n: Int = 2048) {
 }
 
 @Composable
-fun SpectrumVisualizer(isPlaying: Boolean, modifier: Modifier = Modifier, bars: Int = 36) {
+fun SpectrumVisualizer(
+    isPlaying: Boolean,
+    modifier: Modifier = Modifier,
+    bars: Int = 36,
+    colors: List<Color> = listOf(Color(0xFF8CC4FF), Color(0xFF2F8CFF), Color(0xFF0B3A73)),
+    peakColor: Color = Color(0xFFC9CED6),
+) {
     DisposableEffect(Unit) {
         SpectrumTap.enabled = true
         onDispose { SpectrumTap.enabled = false }
@@ -126,7 +132,7 @@ fun SpectrumVisualizer(isPlaying: Boolean, modifier: Modifier = Modifier, bars: 
         val gap = size.width / bars * 0.28f
         val w = size.width / bars - gap
         val brush = Brush.verticalGradient(
-            listOf(Color(0xFF8CC4FF), Color(0xFF2F8CFF), Color(0xFF0B3A73)),
+            colors,
             startY = 0f, endY = size.height,
         )
         for (i in 0 until bars) {
@@ -139,7 +145,7 @@ fun SpectrumVisualizer(isPlaying: Boolean, modifier: Modifier = Modifier, bars: 
                 cornerRadius = CornerRadius(w / 3, w / 3),
             )
             val py = size.height - peaks[i] * size.height
-            drawRect(Color(0xFFC9CED6), Offset(x, py - 3f), Size(w, 3f))
+            drawRect(peakColor, Offset(x, py - 3f), Size(w, 3f))
         }
     }
 }

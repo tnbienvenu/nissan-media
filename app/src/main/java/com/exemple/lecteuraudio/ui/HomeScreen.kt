@@ -40,6 +40,7 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -53,6 +54,9 @@ import androidx.compose.ui.unit.dp
 import com.exemple.lecteuraudio.VideoPlayerActivity
 import com.exemple.lecteuraudio.data.LibraryViewModel
 import com.exemple.lecteuraudio.data.Video
+
+/** Section à afficher à l'ouverture de l'accueil (demandée depuis l'écran lecteur). */
+object HomeNav { var pending: Section? = null }
 
 enum class Section(val title: String, val label: String, val icon: ImageVector) {
     MUSIQUE("MUSIQUE", "MUSIQUE", Icons.Rounded.LibraryMusic),
@@ -75,7 +79,10 @@ fun HomeScreen(
     val context = LocalContext.current
     var section by rememberSaveable { mutableStateOf(Section.MUSIQUE) }
     var addRequest by remember { mutableStateOf<AddRequest?>(null) }
+    // Demande venue de l'écran lecteur (menu Musique / Vidéos / Listes)
+    LaunchedEffect(Unit) { HomeNav.pending?.let { section = it; HomeNav.pending = null } }
     var searchOpen by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(Unit) { if (HomeNavRequest.openSearch) { searchOpen = true; HomeNavRequest.openSearch = false } }
 
     val playVideos = { list: List<Video>, index: Int ->
         player.controller?.pause()

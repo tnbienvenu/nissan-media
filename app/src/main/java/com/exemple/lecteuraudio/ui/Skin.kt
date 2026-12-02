@@ -20,10 +20,10 @@ import java.util.Calendar
  *   d'après le pack de maquettes autoradio. Mode Jour, Nuit ou Auto (nuit de 19 h à 7 h).
  */
 object SkinSettings {
-    enum class Skin(val label: String) { VERRE("Verre (par défaut)"), FLAT("Flat design") }
+    enum class Skin(val label: String) { BLUE_SILVER("Blue Silver Glass"), VERRE("Verre sombre"), FLAT("Flat design") }
     enum class Mode(val label: String) { JOUR("Jour"), NUIT("Nuit"), AUTO("Auto") }
 
-    data class State(val skin: Skin = Skin.VERRE, val mode: Mode = Mode.AUTO)
+    data class State(val skin: Skin = Skin.BLUE_SILVER, val mode: Mode = Mode.AUTO)
 
     private var prefs: SharedPreferences? = null
     private val _state = MutableStateFlow(State())
@@ -34,7 +34,7 @@ object SkinSettings {
         val p = context.applicationContext.getSharedPreferences("theme", Context.MODE_PRIVATE)
         prefs = p
         _state.value = State(
-            runCatching { Skin.valueOf(p.getString("skin", Skin.VERRE.name)!!) }.getOrDefault(Skin.VERRE),
+            runCatching { Skin.valueOf(p.getString("skin", Skin.BLUE_SILVER.name)!!) }.getOrDefault(Skin.BLUE_SILVER),
             runCatching { Mode.valueOf(p.getString("mode", Mode.AUTO.name)!!) }.getOrDefault(Mode.AUTO),
         )
     }
@@ -62,6 +62,9 @@ data class SkinColors(
     val text: Color,
     val textSoft: Color,
     val accent: Color,
+    /** Blue Silver Glass : bleu pastel jour / bleu nuit, indépendant de la pochette (écran lecteur). */
+    val bsg: Boolean = false,
+    val bsgNight: Boolean = false,
 ) {
     val flatDay get() = flat && !night
     val flatNight get() = flat && night
@@ -104,6 +107,10 @@ val FlatNightSkin = SkinColors(
     text = FlatColors.NightText, textSoft = FlatColors.NightTextSoft, accent = FlatColors.NightAccent,
 )
 
+// Blue Silver Glass : seul l'écran lecteur est redessiné pour l'instant ; les autres écrans gardent le thème sombre.
+val BsgDaySkin = GlassSkin.copy(bsg = true, bsgNight = false)
+val BsgNightSkin = GlassSkin.copy(bsg = true, bsgNight = true)
+
 val LocalSkin = staticCompositionLocalOf { GlassSkin }
 
 /** Thème effectif, recalculé chaque minute en mode Auto. */
@@ -122,5 +129,6 @@ fun rememberSkin(): SkinColors {
         SkinSettings.Mode.NUIT -> true
         SkinSettings.Mode.AUTO -> nightHour
     }
+    if (s.skin == SkinSettings.Skin.BLUE_SILVER) return if (night) BsgNightSkin else BsgDaySkin
     return if (night) FlatNightSkin else FlatDaySkin
 }
