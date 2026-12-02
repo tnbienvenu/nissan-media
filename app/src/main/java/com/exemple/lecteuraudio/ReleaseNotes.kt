@@ -15,11 +15,17 @@ object ReleaseNotes {
 
     private val raw = listOf(
         ReleaseNote(
-            CURRENT, "01/12/2026", listOf(
+            CURRENT, "02/12/2026", listOf(
+                "PROTOTYPE « Blue Silver Glass » (nouveau thème par défaut) : écran lecteur en paysage redessiné, jour et nuit : navigation à gauche, lecteur au centre, file d'attente à droite, heure et visualiseur en bas.",
+                "Les couleurs de cet écran ne dépendent plus de la pochette ; les autres écrans seront harmonisés après validation.",
+                "Les thèmes Verre sombre et Flat design restent disponibles (Paramètres → Affichage → Thème).",
+            )
+        ),
+        ReleaseNote(
+            "1.24", "01/12/2026", listOf(
                 "Nouveau thème optionnel « Flat design » (Paramètres → Affichage → Thème), d'après le pack de maquettes autoradio.",
                 "Flat design jour (aplats bleu clair, texte bleu nuit), nuit (bleu nuit, texte clair, sans halos) ou Auto (nuit de 19 h à 7 h).",
                 "Flat design en paysage : titre de section en haut, menu latéral avec libellés (Musique, Vidéos, Listes, Égaliseur, Paramètres), onglets en segments.",
-                "Le thème Verre reste le thème par défaut.",
             )
         ),
         ReleaseNote(

@@ -146,6 +146,10 @@ private fun App(player: PlayerConnection, vm: LibraryViewModel = viewModel()) {
 
     // Fond « verre liquide » : pochette floue derrière toute l'interface
     com.exemple.lecteuraudio.ui.GlassBackdrop(player.currentUri)
+    // Blue Silver Glass : le fond du lecteur paysage couvre aussi la zone des barres système
+    if (screen == Screen.NOW_PLAYING && com.exemple.lecteuraudio.ui.LocalSkin.current.bsg &&
+        androidx.compose.ui.platform.LocalConfiguration.current.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
+    ) com.exemple.lecteuraudio.ui.BsgBackground()
     Surface(
         color = androidx.compose.ui.graphics.Color.Transparent,
         contentColor = MaterialTheme.colorScheme.onBackground,
@@ -172,6 +176,8 @@ private fun App(player: PlayerConnection, vm: LibraryViewModel = viewModel()) {
                     allTracks = tracks,
                     onShowGroup = { g -> shownGroup = g; screen = Screen.GROUP },
                     onLibraryChanged = { vm.load() },
+                    onOpenSettings = { screen = Screen.SETTINGS },
+                    onOpenAbout = { screen = Screen.ABOUT },
                 )
             }
             Screen.GROUP -> {

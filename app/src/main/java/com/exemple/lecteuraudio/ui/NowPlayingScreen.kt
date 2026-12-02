@@ -109,6 +109,8 @@ fun NowPlayingScreen(
     allTracks: List<Track> = emptyList(),
     onShowGroup: (TrackGroup) -> Unit = {},
     onLibraryChanged: () -> Unit = {},
+    onOpenSettings: () -> Unit = {},
+    onOpenAbout: () -> Unit = {},
 ) {
     var showQueue by remember { mutableStateOf(false) }
     // Pochette en grand par défaut ; le visualiseur s'active avec son bouton
@@ -131,7 +133,16 @@ fun NowPlayingScreen(
         // Pochette floutée qui transparaît sous le pastel (verre iOS 27)
         if (!LocalSkin.current.flatNight) PastelArtLayer(player.currentUri)
         val landscape = maxWidth > maxHeight
-        if (landscape) {
+        if (landscape && LocalSkin.current.bsg) {
+            // Blue Silver Glass : navigation | lecteur | file d'attente, barre d'heure en bas
+            BsgBackground()
+            BsgNowPlaying(
+                player, currentTrack, allTracks, onShowGroup, onLibraryChanged, onBack,
+                onOpenEqualizer, onOpenSettings, onOpenAbout,
+                coverMenu = { CoverMenu(currentTrack) },
+                artwork = { m -> BigArtwork(player, false, m) },
+            )
+        } else if (landscape) {
             // Style Samsung Music (écran de voiture) : file d'attente sur fond clair à gauche,
             // lecteur sur la couleur vive de la pochette à droite
             Row(

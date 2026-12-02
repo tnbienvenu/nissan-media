@@ -196,8 +196,8 @@ fun SettingsScreen(tracks: List<Track>, onBack: () -> Unit) {
                 )
             }
         }
-        if (skinState.skin == com.exemple.lecteuraudio.ui.SkinSettings.Skin.FLAT) {
-            Text("Flat design : jour, nuit ou automatique (nuit de 19 h à 7 h).",
+        if (skinState.skin != com.exemple.lecteuraudio.ui.SkinSettings.Skin.VERRE) {
+            Text("Jour, nuit ou automatique (nuit de 19 h à 7 h).",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(vertical = 6.dp)) {
                 com.exemple.lecteuraudio.ui.SkinSettings.Mode.entries.forEach { m ->
