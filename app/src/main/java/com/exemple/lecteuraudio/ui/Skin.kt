@@ -20,7 +20,7 @@ import java.util.Calendar
  *   d'après le pack de maquettes autoradio. Mode Jour, Nuit ou Auto (nuit de 19 h à 7 h).
  */
 object SkinSettings {
-    enum class Skin(val label: String) { BLUE_SILVER("Blue Silver Glass"), VERRE("Verre sombre"), FLAT("Flat design") }
+    enum class Skin(val label: String) { BLUE_SILVER("Blue Silver Glass"), VINYL("Disque vinyle"), VERRE("Verre sombre"), FLAT("Flat design") }
     enum class Mode(val label: String) { JOUR("Jour"), NUIT("Nuit"), AUTO("Auto") }
 
     data class State(val skin: Skin = Skin.BLUE_SILVER, val mode: Mode = Mode.AUTO)
@@ -65,6 +65,8 @@ data class SkinColors(
     /** Blue Silver Glass : bleu pastel jour / bleu nuit, indépendant de la pochette (écran lecteur). */
     val bsg: Boolean = false,
     val bsgNight: Boolean = false,
+    /** Skin « Disque vinyle » (noir, platine). */
+    val vinyl: Boolean = false,
 ) {
     val flatDay get() = flat && !night
     val flatNight get() = flat && night
@@ -111,6 +113,8 @@ val FlatNightSkin = SkinColors(
 val BsgDaySkin = GlassSkin.copy(bsg = true, bsgNight = false)
 val BsgNightSkin = GlassSkin.copy(bsg = true, bsgNight = true)
 
+val VinylSkin = GlassSkin.copy(vinyl = true)
+
 val LocalSkin = staticCompositionLocalOf { GlassSkin }
 
 /** Thème effectif, recalculé chaque minute en mode Auto. */
@@ -124,6 +128,7 @@ fun rememberSkin(): SkinColors {
         }
     }
     if (s.skin == SkinSettings.Skin.VERRE) return GlassSkin
+    if (s.skin == SkinSettings.Skin.VINYL) return VinylSkin
     val night = when (s.mode) {
         SkinSettings.Mode.JOUR -> false
         SkinSettings.Mode.NUIT -> true
