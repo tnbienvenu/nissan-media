@@ -142,6 +142,14 @@ fun NowPlayingScreen(
                 coverMenu = { CoverMenu(currentTrack) },
                 artwork = { m -> BigArtwork(player, false, m) },
             )
+        } else if (landscape && LocalSkin.current.vinyl) {
+            // Disque vinyle : platine à gauche, infos et commandes à droite
+            VinylNowPlaying(
+                player, currentTrack, allTracks, onShowGroup, onLibraryChanged, onBack, onOpenEqualizer,
+                showSpectrum = showSpectrum, onToggleSpectrum = { showSpectrum = !showSpectrum },
+                coverMenu = { CoverMenu(currentTrack) },
+                spectrumArtwork = { m -> BigArtwork(player, true, m) },
+            )
         } else if (landscape) {
             // Style Samsung Music (écran de voiture) : file d'attente sur fond clair à gauche,
             // lecteur sur la couleur vive de la pochette à droite
