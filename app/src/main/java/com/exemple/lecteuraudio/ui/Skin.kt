@@ -34,7 +34,7 @@ object SkinSettings {
         val p = context.applicationContext.getSharedPreferences("theme", Context.MODE_PRIVATE)
         prefs = p
         _state.value = State(
-            runCatching { Skin.valueOf(p.getString("skin", Skin.BLUE_SILVER.name)!!) }.getOrDefault(Skin.BLUE_SILVER),
+            runCatching { Skin.valueOf(p.getString("skin2", Skin.BLUE_SILVER.name)!!) }.getOrDefault(Skin.BLUE_SILVER),
             runCatching { Mode.valueOf(p.getString("mode", Mode.AUTO.name)!!) }.getOrDefault(Mode.AUTO),
         )
     }
@@ -42,7 +42,7 @@ object SkinSettings {
     fun update(f: (State) -> State) {
         val s = f(_state.value)
         _state.value = s
-        prefs?.edit()?.putString("skin", s.skin.name)?.putString("mode", s.mode.name)?.apply()
+        prefs?.edit()?.putString("skin2", s.skin.name)?.putString("mode", s.mode.name)?.apply()
     }
 
     /** Nuit de 19 h à 7 h (mode Auto). */
