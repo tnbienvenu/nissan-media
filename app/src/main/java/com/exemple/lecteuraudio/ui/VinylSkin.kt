@@ -84,7 +84,7 @@ private val VAccent = Color(0xFF2F8CFF)
 
 /**
  * Skin « Disque vinyle » (paysage) : platine à gauche (la pochette est l'étiquette du disque, bras de lecture),
- * infos, options, progression, commandes, Paroles et File d'attente à droite.
+ * infos, options, progression, commandes, Paroles et File d'attente à droite ; la file d'attente de l'application reste à gauche.
  * Les options sont celles de l'application : égaliseur, visualiseur, tempo, favori, pochette, menu du titre.
  */
 @Composable
@@ -126,8 +126,16 @@ fun VinylNowPlaying(
     CompositionLocalProvider(LocalContentColor provides VText) {
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(VBg1, VBg2)))) {
             Row(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                // ───────── Options de gauche de l'application : file d'attente ─────────
+                Column(Modifier.weight(0.30f).fillMaxHeight().glass(androidx.compose.foundation.shape.RoundedCornerShape(24.dp))) {
+                    Box(Modifier.size(48.dp).clip(CircleShape).clickable(onClick = onBack), contentAlignment = Alignment.Center) {
+                        Icon(Icons.Rounded.KeyboardArrowDown, "Fermer", Modifier.size(30.dp), tint = VText)
+                    }
+                    QueuePanel(player, Modifier.fillMaxSize())
+                }
+                Spacer(Modifier.width(12.dp))
                 // ───────── Platine ─────────
-                Box(Modifier.weight(0.48f).fillMaxHeight(), contentAlignment = Alignment.Center) {
+                Box(Modifier.weight(0.32f).fillMaxHeight(), contentAlignment = Alignment.Center) {
                     Box(Modifier.fillMaxHeight().aspectRatio(1f, matchHeightConstraintsFirst = true)) {
                         if (showSpectrum) {
                             spectrumArtwork(Modifier.fillMaxSize().padding(12.dp))
@@ -138,11 +146,11 @@ fun VinylNowPlaying(
                 }
                 Spacer(Modifier.width(12.dp))
                 // ───────── Infos et commandes ─────────
-                Column(Modifier.weight(0.52f).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.SpaceEvenly) {
+                Column(Modifier.weight(0.38f).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.SpaceEvenly) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(
                             player.metadata.title?.toString() ?: "Aucune piste", color = VText,
-                            fontSize = 24.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
+                            fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
                         )
                         Text(
                             player.metadata.artist?.toString()?.takeIf { it.isNotBlank() } ?: "Inconnu", color = VSoft,
@@ -199,10 +207,6 @@ fun VinylNowPlaying(
                         VTextButton(Icons.AutoMirrored.Rounded.QueueMusic, "FILE D'ATTENTE") { showQueue = true }
                     }
                 }
-            }
-            // Fermer
-            Box(Modifier.align(Alignment.TopStart).padding(4.dp).size(48.dp).clip(CircleShape).clickable(onClick = onBack), contentAlignment = Alignment.Center) {
-                Icon(Icons.Rounded.KeyboardArrowDown, "Fermer", Modifier.size(30.dp), tint = VText)
             }
         }
     }

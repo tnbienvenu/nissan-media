@@ -16,7 +16,7 @@ object ReleaseNotes {
     private val raw = listOf(
         ReleaseNote(
             CURRENT, "02/12/2026", listOf(
-                "Nouveau skin « Disque vinyle » (Paramètres → Affichage → Thème), en paysage : platine à gauche (la pochette tourne comme étiquette du disque), infos et commandes à droite, boutons Paroles et File d'attente.",
+                "Nouveau skin « Disque vinyle » (Paramètres → Affichage → Thème), en paysage : la file d'attente de l'application reste à gauche, platine au milieu (la pochette tourne comme étiquette du disque), infos et commandes à droite, boutons Paroles et File d'attente.",
                 "Options conservées : égaliseur, visualiseur, tempo, favori, choix de pochette, menu du titre.",
                 "PROTOTYPE « Blue Silver Glass » (appliqué à tous, ancien choix de thème réinitialisé) : écran lecteur en paysage redessiné, jour et nuit : navigation à gauche, lecteur au centre, file d'attente à droite, heure et visualiseur en bas.",
                 "Les couleurs de cet écran ne dépendent plus de la pochette ; les autres écrans seront harmonisés après validation.",
