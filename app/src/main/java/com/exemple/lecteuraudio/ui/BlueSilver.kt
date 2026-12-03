@@ -120,7 +120,7 @@ data class BsgPalette(
 
 private val BsgDay = BsgPalette(
     night = false,
-    bgTop = Color(0xFFE6F3FB), bgBottom = Color(0xFFDCEEF8),
+    bgTop = Color(0xFFC9DDEC), bgBottom = Color(0xFFB9D1E4),
     pastel = Color(0xFFB8D8F2), control = Color(0xFF83B5E0), controlDeep = Color(0xFF5E97CE),
     silverWhite = Color(0xFFF0F5FA), silver = Color(0xFFC8D2DF),
     text = Color(0xFF19243F), textSoft = Color(0xFF4A5566), link = Color(0xFF2D6AA5),
@@ -148,7 +148,7 @@ fun BsgBackground(modifier: Modifier = Modifier) {
             .background(Brush.verticalGradient(listOf(p.bgTop, p.bgBottom)))
             .background(
                 Brush.radialGradient(
-                    listOf((if (p.night) p.control else Color.White).copy(alpha = if (p.night) 0.35f else 0.55f), Color.Transparent),
+                    listOf((if (p.night) p.control else Color.White).copy(alpha = if (p.night) 0.35f else 0.25f), Color.Transparent),
                     center = Offset(300f, 100f), radius = 1100f,
                 )
             )
@@ -173,9 +173,9 @@ fun Modifier.bsgPanel(shape: Shape = RoundedCornerShape(28.dp), elevation: Dp = 
         borderTop = Color.White.copy(alpha = 0.30f)
         borderBottom = p.silver.copy(alpha = 0.40f)
     } else {
-        fillTop = Color.White.copy(alpha = 0.50f + 0.35f * t)
-        fillBottom = p.silverWhite.copy(alpha = 0.30f + 0.40f * t)
-        borderTop = Color.White.copy(alpha = 0.95f)
+        fillTop = Color(0xFFDCE8F2).copy(alpha = 0.55f + 0.30f * t)
+        fillBottom = Color(0xFFCBDAE8).copy(alpha = 0.40f + 0.35f * t)
+        borderTop = Color.White.copy(alpha = 0.70f)
         borderBottom = p.silver.copy(alpha = 0.75f)
     }
     this
@@ -254,7 +254,7 @@ private fun BsgNavColumn(
     val p = bsgPalette()
     val unit = h.value
     val logo = (unit * 0.15f).coerceIn(48f, 78f).dp
-    val big = (unit * 0.115f).coerceIn(56f, 84f).dp
+    val big = (unit * 0.10f).coerceIn(52f, 76f).dp
     val small = (unit * 0.068f).coerceIn(48f, 60f).dp
     val secondary = listOf(
         NavItem(Icons.Rounded.LibraryMusic, "Bibliothèque", { onSection(Section.MUSIQUE) }),
@@ -280,9 +280,9 @@ private fun BsgNavColumn(
                     .padding(horizontal = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(item.icon, null, Modifier.size(26.dp), tint = p.textSoft)
-                Spacer(Modifier.width(10.dp))
-                Text(item.label, color = p.text, fontSize = 17.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Icon(item.icon, null, Modifier.size(22.dp), tint = p.textSoft)
+                Spacer(Modifier.width(8.dp))
+                Text(item.label, color = p.text, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             if (i < secondary.lastIndex) {
                 Box(Modifier.fillMaxWidth().padding(horizontal = 10.dp).height(1.dp).background(p.silver.copy(alpha = 0.55f)))
@@ -306,9 +306,9 @@ private fun BsgMainButton(icon: ImageVector, label: String, active: Boolean, hei
         horizontalArrangement = Arrangement.Center,
     ) {
         val c = if (active) p.onControl else p.text
-        Icon(icon, null, Modifier.size(30.dp), tint = if (active) c else p.link)
-        Spacer(Modifier.width(10.dp))
-        Text(label, color = c, fontSize = 21.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+        Icon(icon, null, Modifier.size(24.dp), tint = if (active) c else p.link)
+        Spacer(Modifier.width(8.dp))
+        Text(label, color = c, fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1)
     }
 }
 
@@ -382,12 +382,12 @@ fun BsgNowPlaying(
             Column(Modifier.fillMaxSize().padding(gap)) {
                 Row(Modifier.weight(1f).fillMaxWidth()) {
                     BsgNavColumn(
-                        bodyH, Modifier.weight(0.168f).fillMaxHeight(),
+                        bodyH, Modifier.weight(0.19f).fillMaxHeight(),
                         onSection = ::goHome, onEqualizer = onOpenEqualizer, onSettings = onOpenSettings, onAbout = onOpenAbout,
                     )
                     Spacer(Modifier.width(gap))
                     // ───────── Centre : lecteur ─────────
-                    Column(Modifier.weight(0.47f).fillMaxHeight()) {
+                    Column(Modifier.weight(0.46f).fillMaxHeight()) {
                         Row(Modifier.weight(0.50f).fillMaxWidth()) {
                             Box(Modifier.fillMaxHeight().aspectRatio(1f)) {
                                 artwork(Modifier.fillMaxSize())
@@ -399,12 +399,12 @@ fun BsgNowPlaying(
                                     Text(
                                         player.metadata.title?.toString() ?: "Aucune piste",
                                         color = p.text, fontWeight = FontWeight.ExtraBold,
-                                        fontSize = (bodyH.value * 0.085f).coerceIn(26f, 46f).sp, lineHeight = (bodyH.value * 0.09f).coerceIn(28f, 50f).sp,
+                                        fontSize = (bodyH.value * 0.058f).coerceIn(18f, 30f).sp, lineHeight = (bodyH.value * 0.064f).coerceIn(21f, 34f).sp,
                                         maxLines = 2, overflow = TextOverflow.Ellipsis,
                                     )
                                     Text(
                                         player.metadata.artist?.toString().orEmpty(),
-                                        color = p.text, fontSize = (bodyH.value * 0.062f).coerceIn(20f, 32f).sp,
+                                        color = p.text, fontSize = (bodyH.value * 0.045f).coerceIn(14f, 22f).sp,
                                         maxLines = 1, overflow = TextOverflow.Ellipsis,
                                     )
                                     val info = listOfNotNull(
@@ -416,11 +416,11 @@ fun BsgNowPlaying(
                                         Row(verticalAlignment = Alignment.CenterVertically) {
                                             Icon(Icons.Rounded.MusicNote, null, Modifier.size(20.dp), tint = p.textSoft)
                                             Spacer(Modifier.width(6.dp))
-                                            Text(info, color = p.textSoft, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                            Text(info, color = p.textSoft, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                         }
                                     }
                                 }
-                                Row(Modifier.fillMaxWidth().height((bodyH * 0.16f).coerceIn(56.dp, 84.dp)), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                Row(Modifier.fillMaxWidth().height((bodyH * 0.12f).coerceIn(48.dp, 64.dp)), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                     BsgRoundButton(Icons.AutoMirrored.Rounded.PlaylistAdd, "File d'attente", { showQueueSheet = true }, Modifier.fillMaxHeight())
                                     BsgRoundButton(
                                         if (favorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
@@ -450,23 +450,23 @@ fun BsgNowPlaying(
                             Modifier.weight(0.37f).fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            BsgRoundButton(Icons.Rounded.Shuffle, "Aléatoire", player::toggleShuffle, Modifier.fillMaxHeight(0.72f),
-                                tint = if (player.shuffle) p.link else null, iconFraction = 0.46f)
-                            BsgRoundButton(Icons.Rounded.SkipPrevious, "Précédent", player::previous, Modifier.fillMaxHeight(0.78f), iconFraction = 0.56f)
+                            BsgRoundButton(Icons.Rounded.Shuffle, "Aléatoire", player::toggleShuffle, Modifier.fillMaxHeight(0.50f),
+                                tint = if (player.shuffle) p.link else null, iconFraction = 0.50f)
+                            BsgRoundButton(Icons.Rounded.SkipPrevious, "Précédent", player::previous, Modifier.fillMaxHeight(0.56f), iconFraction = 0.52f)
                             BsgRoundButton(
                                 if (player.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, "Lecture / Pause",
-                                player::togglePlay, Modifier.fillMaxHeight(), primary = true, iconFraction = 0.55f,
+                                player::togglePlay, Modifier.fillMaxHeight(0.74f), primary = true, iconFraction = 0.50f,
                             )
-                            BsgRoundButton(Icons.Rounded.SkipNext, "Suivant", player::next, Modifier.fillMaxHeight(0.78f), iconFraction = 0.56f)
+                            BsgRoundButton(Icons.Rounded.SkipNext, "Suivant", player::next, Modifier.fillMaxHeight(0.56f), iconFraction = 0.52f)
                             BsgRoundButton(
                                 if (player.repeatMode == Player.REPEAT_MODE_ONE) Icons.Rounded.RepeatOne else Icons.Rounded.Repeat,
-                                "Répéter", player::cycleRepeat, Modifier.fillMaxHeight(0.72f),
-                                tint = if (player.repeatMode != Player.REPEAT_MODE_OFF) p.link else null, iconFraction = 0.46f,
+                                "Répéter", player::cycleRepeat, Modifier.fillMaxHeight(0.50f),
+                                tint = if (player.repeatMode != Player.REPEAT_MODE_OFF) p.link else null, iconFraction = 0.50f,
                             )
                         }
                     }
                     Spacer(Modifier.width(gap))
-                    BsgQueue(player, durations, Modifier.weight(0.345f).fillMaxHeight())
+                    BsgQueue(player, durations, Modifier.weight(0.33f).fillMaxHeight())
                 }
                 Spacer(Modifier.height(gap))
                 BsgBottomBar(
