@@ -39,14 +39,47 @@ class PlayerConnection {
     var formatInfo by mutableStateOf(""); private set
 
     private var future: ListenableFuture<MediaController>? = null
+    private var appContext: Context? = null
+
+    /** Dernière lecture (file, titre, position) : conservée pour la reprise au prochain démarrage. */
+    fun saveState() {
+        val c = controller ?: return
+        val ctx = appContext ?: return
+        if (c.mediaItemCount == 0) return
+        val ids = (0 until c.mediaItemCount).joinToString(",") { c.getMediaItemAt(it).mediaId }
+        ctx.getSharedPreferences("last_play", Context.MODE_PRIVATE).edit()
+            .putString("ids", ids).putInt("index", c.currentMediaItemIndex)
+            .putLong("pos", c.currentPosition.coerceAtLeast(0L)).apply()
+    }
+
+    /** Charge la dernière lecture sans la lancer. Retourne false s'il n'y a rien à reprendre. */
+    fun restoreLast(byId: Map<Long, Track>): Boolean {
+        val c = controller ?: return false
+        val ctx = appContext ?: return false
+        if (c.mediaItemCount > 0) return true
+        val prefs = ctx.getSharedPreferences("last_play", Context.MODE_PRIVATE)
+        val ids = prefs.getString("ids", null)?.split(',')?.mapNotNull { it.toLongOrNull() } ?: return false
+        val savedIndex = prefs.getInt("index", 0)
+        val currentId = ids.getOrNull(savedIndex)
+        val tracks = ids.mapNotNull { byId[it] }
+        if (tracks.isEmpty()) return false
+        // Si le titre repris a été supprimé, on repart du début de la file
+        val index = tracks.indexOfFirst { it.id == currentId }
+        c.setMediaItems(tracks.map { it.toMediaItem() }, index.coerceAtLeast(0), if (index >= 0) prefs.getLong("pos", 0L) else 0L)
+        c.prepare()
+        return true
+    }
 
     private val listener = object : Player.Listener {
-        override fun onEvents(player: Player, events: Player.Events) =
+        override fun onEvents(player: Player, events: Player.Events) {
             refresh(player, events.contains(Player.EVENT_TIMELINE_CHANGED))
+            if (events.containsAny(Player.EVENT_TIMELINE_CHANGED, Player.EVENT_MEDIA_ITEM_TRANSITION, Player.EVENT_IS_PLAYING_CHANGED)) saveState()
+        }
     }
 
     fun connect(context: Context) {
         if (future != null) return
+        appContext = context.applicationContext
         val token = SessionToken(context, ComponentName(context, PlaybackService::class.java))
         val f = MediaController.Builder(context, token).buildAsync()
         future = f
@@ -59,6 +92,7 @@ class PlayerConnection {
     }
 
     fun disconnect() {
+        saveState()
         controller?.removeListener(listener)
         future?.let { MediaController.releaseFuture(it) }
         future = null

@@ -114,7 +114,7 @@ fun NowPlayingScreen(
 ) {
     var showQueue by remember { mutableStateOf(false) }
     // Pochette en grand par défaut ; le visualiseur s'active avec son bouton
-    var showSpectrum by rememberSaveable { mutableStateOf(false) }
+    var showSpectrum by rememberSaveable { mutableStateOf(LocalSkin.current.vinyl) }
     val pc = rememberPastelColors(player.currentUri)
 
     val topIcons: @Composable () -> Unit = {
@@ -148,7 +148,7 @@ fun NowPlayingScreen(
                 player, currentTrack, allTracks, onShowGroup, onLibraryChanged, onBack, onOpenEqualizer,
                 showSpectrum = showSpectrum, onToggleSpectrum = { showSpectrum = !showSpectrum },
                 coverMenu = { CoverMenu(currentTrack) },
-                spectrumArtwork = { m -> BigArtwork(player, true, m) },
+                spectrumArtwork = { m -> BigArtwork(player, false, m) },
             )
         } else if (landscape) {
             // Style Samsung Music (écran de voiture) : file d'attente sur fond clair à gauche,

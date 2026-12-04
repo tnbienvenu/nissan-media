@@ -141,6 +141,15 @@ private fun App(player: PlayerConnection, vm: LibraryViewModel = viewModel()) {
     LaunchedEffect(Unit) { if (!musicGranted || !videoGranted) launcher.launch(permissions) }
     LaunchedEffect(musicGranted) { if (musicGranted) vm.load() }
     LaunchedEffect(videoGranted) { if (videoGranted) vm.loadVideos() }
+    // Au démarrage : écran lecteur avec la dernière piste chargée (en pause), sinon la bibliothèque
+    val libTracks by vm.tracks.collectAsStateWithLifecycle()
+    LaunchedEffect(player.controller, libTracks) {
+        if (StartState.done || player.controller == null || libTracks.isEmpty()) return@LaunchedEffect
+        StartState.done = true
+        if (player.restoreLast(libTracks.associateBy { it.id }) && screen == Screen.HOME) screen = Screen.NOW_PLAYING
+    }
+    // Position sauvegardée régulièrement pour la reprise
+    LaunchedEffect(player.controller) { while (true) { kotlinx.coroutines.delay(5000); player.saveState() } }
 
     val openEq = { beforeEq = screen; screen = Screen.EQUALIZER }
 
@@ -202,3 +211,6 @@ private fun App(player: PlayerConnection, vm: LibraryViewModel = viewModel()) {
         }
     }
 }
+
+/** Vrai une fois la reprise de démarrage traitée (dure autant que le processus, pas une rotation d'écran). */
+private object StartState { var done = false }

@@ -23,7 +23,7 @@ object SkinSettings {
     enum class Skin(val label: String) { BLUE_SILVER("Blue Silver Glass"), VINYL("Disque vinyle"), VERRE("Verre sombre"), FLAT("Flat design") }
     enum class Mode(val label: String) { JOUR("Jour"), NUIT("Nuit"), AUTO("Auto") }
 
-    data class State(val skin: Skin = Skin.BLUE_SILVER, val mode: Mode = Mode.AUTO)
+    data class State(val skin: Skin = Skin.VINYL, val mode: Mode = Mode.AUTO)
 
     private var prefs: SharedPreferences? = null
     private val _state = MutableStateFlow(State())
@@ -34,7 +34,7 @@ object SkinSettings {
         val p = context.applicationContext.getSharedPreferences("theme", Context.MODE_PRIVATE)
         prefs = p
         _state.value = State(
-            runCatching { Skin.valueOf(p.getString("skin2", Skin.BLUE_SILVER.name)!!) }.getOrDefault(Skin.BLUE_SILVER),
+            runCatching { Skin.valueOf(p.getString("skin3", Skin.VINYL.name)!!) }.getOrDefault(Skin.VINYL),
             runCatching { Mode.valueOf(p.getString("mode", Mode.AUTO.name)!!) }.getOrDefault(Mode.AUTO),
         )
     }
@@ -42,7 +42,7 @@ object SkinSettings {
     fun update(f: (State) -> State) {
         val s = f(_state.value)
         _state.value = s
-        prefs?.edit()?.putString("skin2", s.skin.name)?.putString("mode", s.mode.name)?.apply()
+        prefs?.edit()?.putString("skin3", s.skin.name)?.putString("mode", s.mode.name)?.apply()
     }
 
     /** Nuit de 19 h à 7 h (mode Auto). */

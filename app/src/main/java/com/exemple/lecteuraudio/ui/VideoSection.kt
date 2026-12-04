@@ -51,14 +51,27 @@ fun VideoSection(
     vm: LibraryViewModel,
     onPlay: (List<Video>, Int) -> Unit,
     onAddToPlaylist: (AddRequest) -> Unit,
+    playlists: @Composable () -> Unit = {},
 ) {
     val videos by vm.videos.collectAsStateWithLifecycle()
     val loading by vm.loadingVideos.collectAsStateWithLifecycle()
     var folder by rememberSaveable { mutableStateOf<String?>(null) }
+    var listes by rememberSaveable { mutableStateOf(false) }
     val folders = remember(videos) { videos.map { it.folder }.distinct().sortedBy { it.lowercase() } }
     val shown = remember(videos, folder) { if (folder == null) videos else videos.filter { it.folder == folder } }
 
     when {
+        listes -> Column(Modifier.fillMaxSize()) {
+            LazyRow(
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                item { FolderChip("LISTES", true) { } }
+                item { FolderChip("TOUTES (${videos.size})", false) { listes = false; folder = null } }
+                items(folders) { f -> FolderChip(f.uppercase(), false) { listes = false; folder = f } }
+            }
+            playlists()
+        }
         loading && videos.isEmpty() -> Box(Modifier.fillMaxSize()) {
             CircularProgressIndicator(Modifier.align(Alignment.Center))
         }
@@ -68,6 +81,7 @@ fun VideoSection(
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
+                item { FolderChip("LISTES", false) { listes = true } }
                 item {
                     FolderChip("TOUTES (${videos.size})", folder == null) { folder = null }
                 }

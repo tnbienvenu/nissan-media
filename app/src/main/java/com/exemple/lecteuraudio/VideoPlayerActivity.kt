@@ -47,7 +47,6 @@ import androidx.media3.exoplayer.audio.AudioSink
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
-import com.exemple.lecteuraudio.audio.EqAudioSink
 import com.exemple.lecteuraudio.audio.EqualizerSettings
 import com.exemple.lecteuraudio.data.Playlist
 import com.exemple.lecteuraudio.normalization.LoudnessAnalyzer
@@ -57,7 +56,6 @@ import com.exemple.lecteuraudio.normalization.TaggingExtractorsFactory
 import com.exemple.lecteuraudio.data.PlaylistRepository
 import com.exemple.lecteuraudio.data.Video
 import com.exemple.lecteuraudio.data.VideoRepository
-import com.exemple.lecteuraudio.ui.EqualizerScreen
 import com.exemple.lecteuraudio.ui.LecteurTheme
 import com.exemple.lecteuraudio.ui.VideoEntry
 import com.exemple.lecteuraudio.ui.VideoListPanel
@@ -93,13 +91,14 @@ class VideoPlayerActivity : ComponentActivity() {
                 .putExtra(EXTRA_START, startIndex)
     }
 
-    private enum class Panel { NONE, EQUALIZER, LIST }
+    private enum class Panel { NONE, LIST }
 
     private var player: ExoPlayer? = null
     private lateinit var playerView: PlayerView
     private lateinit var gestureLayer: GestureLayer
     private lateinit var titleView: TextView
     private lateinit var resizeButton: TextView
+    private lateinit var repeatButton: TextView
     private lateinit var topBar: View
     private lateinit var scrim: View
     private lateinit var panelView: ComposeView
@@ -184,6 +183,8 @@ class VideoPlayerActivity : ComponentActivity() {
             letterSpacing = 0.05f
         }
         resizeButton = pill("ADAPTER") { cycleResizeMode() }
+        repeatButton = pill("") { toggleRepeatOne() }
+        styleRepeatButton()
         topBar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -191,7 +192,7 @@ class VideoPlayerActivity : ComponentActivity() {
             setBackgroundColor(0x99000000.toInt())
             addView(titleView, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
             addView(pill("LISTE") { openPanel(Panel.LIST) }, pillParams())
-            addView(pill("ÉGALISEUR") { openPanel(Panel.EQUALIZER) }, pillParams())
+            addView(repeatButton, pillParams())
             addView(resizeButton, pillParams())
         }
         // Le titre et les boutons apparaissent en même temps que les commandes du lecteur
@@ -218,7 +219,6 @@ class VideoPlayerActivity : ComponentActivity() {
                         androidx.compose.material3.LocalContentColor provides androidx.compose.material3.MaterialTheme.colorScheme.onBackground
                     ) {
                     when (panel) {
-                        Panel.EQUALIZER -> EqualizerScreen(onBack = { closePanel() })
                         Panel.LIST -> VideoListPanel(
                             queue = queue,
                             currentIndex = currentIndex,
@@ -317,13 +317,16 @@ class VideoPlayerActivity : ComponentActivity() {
         val items = buildItems()
         if (items.isEmpty()) { finish(); return }
 
-        // Même sortie audio que la musique : égaliseur + chaîne haute résolution
+        // Vidéos : son d'origine, sans égaliseur ni normalisation
         val renderersFactory = object : DefaultRenderersFactory(this) {
             override fun buildAudioSink(
                 context: Context,
                 enableFloatOutput: Boolean,
                 enableAudioTrackPlaybackParams: Boolean,
-            ): AudioSink = EqAudioSink(context, isVideo = true)
+            ): AudioSink = androidx.media3.exoplayer.audio.DefaultAudioSink.Builder(context)
+                .setEnableFloatOutput(enableFloatOutput)
+                .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams)
+                .build()
         }
             .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_PREFER)
             .setEnableDecoderFallback(true) // essaie un autre décodeur si le premier échoue
@@ -384,6 +387,7 @@ class VideoPlayerActivity : ComponentActivity() {
 
         playerView.player = p
         p.setMediaItems(items, startIndex, startPosition)
+        p.repeatMode = desiredRepeatMode(items.size)
         p.prepare()
         p.play()
         player = p
@@ -457,6 +461,7 @@ class VideoPlayerActivity : ComponentActivity() {
             rememberPosition(p)
             val items = videos.map { item(it.uri, it.title) }
             p.setMediaItems(items, 0, storedPosition(items[0]))
+            p.repeatMode = desiredRepeatMode(items.size)
             p.prepare()
             p.play()
             // Pour retrouver cette liste si l'écran est recréé
@@ -576,6 +581,36 @@ class VideoPlayerActivity : ComponentActivity() {
         val pos = storedPosition(item)
         if (pos != C.TIME_UNSET) toast("Reprise de la lecture")
         return pos
+    }
+
+    // ---------- Répétition : dossier (par défaut) ou une seule vidéo ----------
+
+    private var repeatOne: Boolean
+        get() = getSharedPreferences("video_options", MODE_PRIVATE).getBoolean("repeat_one", false)
+        set(v) { getSharedPreferences("video_options", MODE_PRIVATE).edit().putBoolean("repeat_one", v).apply() }
+
+    /** « 1 vidéo » est prioritaire ; sinon la liste (le dossier) tourne en boucle. */
+    private fun desiredRepeatMode(count: Int) = when {
+        repeatOne -> Player.REPEAT_MODE_ONE
+        count > 1 -> Player.REPEAT_MODE_ALL
+        else -> Player.REPEAT_MODE_OFF
+    }
+
+    private fun toggleRepeatOne() {
+        repeatOne = !repeatOne
+        player?.let { it.repeatMode = desiredRepeatMode(it.mediaItemCount) }
+        styleRepeatButton()
+    }
+
+    private fun styleRepeatButton() {
+        val on = repeatOne
+        repeatButton.text = if (on) "↻¹ 1 VIDÉO" else "↻ DOSSIER"
+        repeatButton.setTextColor(if (on) Color.WHITE else 0xFF2F8CFF.toInt())
+        repeatButton.background = GradientDrawable().apply {
+            cornerRadius = dp(20).toFloat()
+            setStroke(dp(1), 0xFF2F8CFF.toInt())
+            setColor(if (on) 0xFF2F8CFF.toInt() else 0x33000000)
+        }
     }
 
     // ---------- Affichage ----------

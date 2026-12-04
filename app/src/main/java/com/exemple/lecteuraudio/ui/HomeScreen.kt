@@ -2,6 +2,8 @@ package com.exemple.lecteuraudio.ui
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.size
@@ -93,10 +95,10 @@ fun HomeScreen(
         Box(m) {
             when (section) {
                 Section.MUSIQUE ->
-                    if (musicGranted) MusicSection(vm, player, { addRequest = it }, searchOpen, onCloseSearch = { searchOpen = false })
+                    if (musicGranted) MusicSection(vm, player, { addRequest = it }, searchOpen, onCloseSearch = { searchOpen = false }) { PlaylistsSection(vm, player, playVideos) }
                     else CenterMessage("L'application a besoin d'accéder à ta musique.", "AUTORISER", onRequestPermission)
                 Section.VIDEOS ->
-                    if (videoGranted) VideoSection(vm, playVideos) { addRequest = it }
+                    if (videoGranted) VideoSection(vm, playVideos, { addRequest = it }) { PlaylistsSection(vm, player, playVideos) }
                     else CenterMessage("L'application a besoin d'accéder à tes vidéos.", "AUTORISER", onRequestPermission)
                 Section.LISTES -> PlaylistsSection(vm, player, playVideos)
             }
@@ -150,18 +152,15 @@ fun HomeScreen(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.SpaceEvenly,
                 ) {
-                    Section.entries.forEach { s ->
-                        RailItem(s.icon, s.label, section == s) { section = s }
+                    // Icônes seules, réparties sur toute la hauteur ; « Listes » est le premier onglet des bibliothèques
+                    LiquidIcon(Section.MUSIQUE.icon, "Musique", Color(0xFFA8C8FF), section == Section.MUSIQUE || section == Section.LISTES) { section = Section.MUSIQUE }
+                    LiquidIcon(Section.VIDEOS.icon, "Vidéos", Color(0xFFFFB3A7), section == Section.VIDEOS) { section = Section.VIDEOS }
+                    if (section != Section.VIDEOS) {
+                        if (musicGranted) LiquidIcon(Icons.Rounded.Search, "Chercher", Color(0xFFE6ECF8), searchOpen) { searchOpen = !searchOpen }
+                        LiquidIcon(Icons.Rounded.Equalizer, "Égaliseur", Color(0xFFA8E6C8), false, onClick = onOpenEqualizer)
                     }
-                    if (section == Section.MUSIQUE && musicGranted) {
-                        RailItem(Icons.Rounded.Search, "Chercher", searchOpen) { searchOpen = !searchOpen }
-                    }
-                    RailItem(Icons.Rounded.Equalizer, "Égaliseur", false, onClick = onOpenEqualizer)
-                    Box {
-                        var menu by remember { mutableStateOf(false) }
-                        RailItem(Icons.Rounded.MoreVert, "Plus", false) { menu = true }
-                        HomeMenu(menu, { menu = false }, onOpenSettings, onOpenAbout)
-                    }
+                    LiquidIcon(Icons.Rounded.Settings, "Paramètres", Color(0xFFD3D9E6), false, onClick = onOpenSettings)
+                    LiquidIcon(Icons.Rounded.Info, "À propos", Color(0xFFA8E3FF), false, onClick = onOpenAbout)
                 }
                 Spacer(Modifier.width(8.dp))
                 Column(Modifier.weight(1f).fillMaxHeight()) {
@@ -273,5 +272,31 @@ private fun FlatMenuItem(
         Spacer(Modifier.width(12.dp))
         Text(label, style = MaterialTheme.typography.titleMedium, color = color,
             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1)
+    }
+}
+
+/** Icône de la barre gauche : puce de verre liquide pastel (reflet, bord clair, lueur colorée). */
+@Composable
+private fun LiquidIcon(
+    icon: ImageVector,
+    description: String,
+    tint: Color,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    val shape = RoundedCornerShape(18.dp)
+    Box(
+        Modifier.size(width = 60.dp, height = 50.dp)
+            .shadow(if (selected) 10.dp else 5.dp, shape, ambientColor = tint, spotColor = tint)
+            .clip(shape)
+            .background(Brush.verticalGradient(listOf(tint.copy(alpha = if (selected) 0.85f else 0.6f), tint.copy(alpha = if (selected) 0.5f else 0.28f))))
+            .border(if (selected) 2.dp else 1.dp, Color.White.copy(alpha = if (selected) 0.95f else 0.45f), shape)
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        // reflet blanc en haut
+        Box(Modifier.align(Alignment.TopCenter).fillMaxWidth().height(22.dp)
+            .background(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.55f), Color.Transparent))))
+        Icon(icon, description, tint = Color.White, modifier = Modifier.size(30.dp))
     }
 }

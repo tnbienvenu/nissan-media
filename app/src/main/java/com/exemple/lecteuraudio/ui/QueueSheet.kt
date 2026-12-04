@@ -42,6 +42,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.exemple.lecteuraudio.data.PlaylistKind
 import com.exemple.lecteuraudio.data.PlaylistRepository
 
@@ -59,7 +60,7 @@ fun QueueSheet(player: PlayerConnection, onDismiss: () -> Unit) {
  * Utilisée dans le panneau du bas et, en paysage (écran de voiture), à gauche du lecteur.
  */
 @Composable
-fun QueuePanel(player: PlayerConnection, modifier: Modifier = Modifier, light: Boolean = false, accent: Color? = null) {
+fun QueuePanel(player: PlayerConnection, modifier: Modifier = Modifier, light: Boolean = false, accent: Color? = null, compact: Boolean = false) {
     // light = posé sur un fond clair (écran de lecture en paysage, style Samsung Music)
     val cText = if (light) Color(0xFF1B1D22) else MaterialTheme.colorScheme.onSurface
     val cSub = if (light) Color(0xFF5B6270) else MaterialTheme.colorScheme.onSurfaceVariant
@@ -71,7 +72,7 @@ fun QueuePanel(player: PlayerConnection, modifier: Modifier = Modifier, light: B
     }
     Column(modifier) {
         Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("File d'attente", style = MaterialTheme.typography.titleMedium, color = cSub, modifier = Modifier.weight(1f),
+            Text("File d'attente", style = MaterialTheme.typography.titleMedium, fontSize = if (compact) 15.sp else androidx.compose.ui.unit.TextUnit.Unspecified, color = cSub, modifier = Modifier.weight(1f),
                 maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(
                 if (player.queue.isEmpty()) "0" else "${player.currentIndex + 1}/${player.queue.size}",
@@ -95,14 +96,16 @@ fun QueuePanel(player: PlayerConnection, modifier: Modifier = Modifier, light: B
                         .padding(start = 16.dp, end = 0.dp, top = 6.dp, bottom = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Artwork(entry.uri, Modifier.size(52.dp), corner = 10.dp)
-                    Spacer(Modifier.width(14.dp))
+                    Artwork(entry.uri, Modifier.size(if (compact) 44.dp else 52.dp), corner = if (compact) 8.dp else 10.dp)
+                    Spacer(Modifier.width(if (compact) 10.dp else 14.dp))
                     Column(Modifier.weight(1f)) {
                         Text(entry.title, maxLines = 1, overflow = TextOverflow.Ellipsis,
                             style = MaterialTheme.typography.titleMedium,
+                            fontSize = if (compact) 14.sp else androidx.compose.ui.unit.TextUnit.Unspecified,
                             color = if (current) cCur else cText,
                             fontWeight = if (current) FontWeight.SemiBold else FontWeight.Normal)
                         Text(entry.subtitle, maxLines = 1, style = MaterialTheme.typography.bodyMedium,
+                            fontSize = if (compact) 11.sp else androidx.compose.ui.unit.TextUnit.Unspecified,
                             color = if (current) cCur.copy(alpha = 0.8f) else cSub)
                     }
                     if (current) Icon(Icons.Rounded.GraphicEq, null, tint = cCur)
