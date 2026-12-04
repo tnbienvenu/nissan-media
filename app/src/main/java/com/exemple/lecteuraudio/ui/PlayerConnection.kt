@@ -53,12 +53,19 @@ class PlayerConnection {
     }
 
     /** Charge la dernière lecture sans la lancer. Retourne false s'il n'y a rien à reprendre. */
-    fun restoreLast(byId: Map<Long, Track>): Boolean {
+    fun restoreLast(byId: Map<Long, Track>, fallback: Track? = null): Boolean {
         val c = controller ?: return false
         val ctx = appContext ?: return false
         if (c.mediaItemCount > 0) return true
         val prefs = ctx.getSharedPreferences("last_play", Context.MODE_PRIVATE)
-        val ids = prefs.getString("ids", null)?.split(',')?.mapNotNull { it.toLongOrNull() } ?: return false
+        val ids = prefs.getString("ids", null)?.split(',')?.mapNotNull { it.toLongOrNull() }
+        if (ids == null) {
+            // Pas d'état enregistré (première ouverture après mise à jour) : dernier titre de l'historique
+            if (fallback == null) return false
+            c.setMediaItems(listOf(fallback.toMediaItem()), 0, 0L)
+            c.prepare()
+            return true
+        }
         val savedIndex = prefs.getInt("index", 0)
         val currentId = ids.getOrNull(savedIndex)
         val tracks = ids.mapNotNull { byId[it] }

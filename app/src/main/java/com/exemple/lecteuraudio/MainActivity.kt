@@ -146,7 +146,7 @@ private fun App(player: PlayerConnection, vm: LibraryViewModel = viewModel()) {
     LaunchedEffect(player.controller, libTracks) {
         if (StartState.done || player.controller == null || libTracks.isEmpty()) return@LaunchedEffect
         StartState.done = true
-        if (player.restoreLast(libTracks.associateBy { it.id }) && screen == Screen.HOME) screen = Screen.NOW_PLAYING
+        if (player.restoreLast(libTracks.associateBy { it.id }, com.exemple.lecteuraudio.data.PlayStats.recentlyPlayed(libTracks, limit = 1).firstOrNull()) && screen == Screen.HOME) screen = Screen.NOW_PLAYING
     }
     // Position sauvegardée régulièrement pour la reprise
     LaunchedEffect(player.controller) { while (true) { kotlinx.coroutines.delay(5000); player.saveState() } }
