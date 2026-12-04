@@ -135,8 +135,8 @@ fun VinylNowPlaying(
                 }
                 Spacer(Modifier.width(12.dp))
                 // ───────── Platine ─────────
-                Box(Modifier.weight(0.32f).fillMaxHeight(), contentAlignment = Alignment.Center) {
-                    Box(Modifier.fillMaxHeight().aspectRatio(1f, matchHeightConstraintsFirst = true)) {
+                BoxWithConstraints(Modifier.weight(0.27f).fillMaxHeight(), contentAlignment = Alignment.Center) {
+                    Box(Modifier.size(minOf(maxWidth, maxHeight))) {
                         if (showSpectrum) {
                             spectrumArtwork(Modifier.fillMaxSize().padding(12.dp))
                         } else {
@@ -146,15 +146,15 @@ fun VinylNowPlaying(
                 }
                 Spacer(Modifier.width(12.dp))
                 // ───────── Infos et commandes ─────────
-                Column(Modifier.weight(0.38f).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.SpaceEvenly) {
+                Column(Modifier.weight(0.43f).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.SpaceEvenly) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(
                             player.metadata.title?.toString() ?: "Aucune piste", color = VText,
-                            fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
+                            fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
                         )
                         Text(
                             player.metadata.artist?.toString()?.takeIf { it.isNotBlank() } ?: "Inconnu", color = VSoft,
-                            fontSize = 18.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
                         )
                     }
                     // Options
@@ -174,9 +174,9 @@ fun VinylNowPlaying(
                     // Progression
                     Column(Modifier.fillMaxWidth()) {
                         Row(Modifier.fillMaxWidth()) {
-                            Text(formatTime(shown.toLong()), color = VText, fontSize = 15.sp)
+                            Text(formatTime(shown.toLong()), color = VText, fontSize = 12.sp)
                             Spacer(Modifier.weight(1f))
-                            Text(formatTime(player.durationMs), color = VText, fontSize = 15.sp)
+                            Text(formatTime(player.durationMs), color = VText, fontSize = 12.sp)
                         }
                         VinylSeekBar(
                             (shown / duration).coerceIn(0f, 1f),
@@ -188,14 +188,14 @@ fun VinylNowPlaying(
                     // Commandes
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
                         VIcon(Icons.Rounded.Shuffle, "Aléatoire", player::toggleShuffle, tint = if (player.shuffle) VAccent else VSoft)
-                        VIcon(Icons.Rounded.SkipPrevious, "Précédent", player::previous, size = 56.dp, iconSize = 34.dp)
+                        VIcon(Icons.Rounded.SkipPrevious, "Précédent", player::previous, size = 52.dp, iconSize = 28.dp)
                         Box(
-                            Modifier.size(76.dp).clip(CircleShape).border(2.5.dp, VText, CircleShape).clickable(onClick = player::togglePlay),
+                            Modifier.size(62.dp).clip(CircleShape).border(2.5.dp, VText, CircleShape).clickable(onClick = player::togglePlay),
                             contentAlignment = Alignment.Center,
                         ) {
-                            Icon(if (player.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, "Lecture / Pause", Modifier.size(44.dp), tint = VText)
+                            Icon(if (player.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, "Lecture / Pause", Modifier.size(32.dp), tint = VText)
                         }
-                        VIcon(Icons.Rounded.SkipNext, "Suivant", player::next, size = 56.dp, iconSize = 34.dp)
+                        VIcon(Icons.Rounded.SkipNext, "Suivant", player::next, size = 52.dp, iconSize = 28.dp)
                         VIcon(
                             if (player.repeatMode == Player.REPEAT_MODE_ONE) Icons.Rounded.RepeatOne else Icons.Rounded.Repeat, "Répéter", player::cycleRepeat,
                             tint = if (player.repeatMode != Player.REPEAT_MODE_OFF) VAccent else VSoft,
@@ -217,7 +217,7 @@ fun VinylNowPlaying(
 @Composable
 private fun VIcon(
     icon: ImageVector, description: String, onClick: () -> Unit,
-    tint: Color = VText, size: androidx.compose.ui.unit.Dp = 48.dp, iconSize: androidx.compose.ui.unit.Dp = 26.dp,
+    tint: Color = VText, size: androidx.compose.ui.unit.Dp = 48.dp, iconSize: androidx.compose.ui.unit.Dp = 22.dp,
 ) {
     Box(Modifier.size(size).clip(CircleShape).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
         Icon(icon, description, Modifier.size(iconSize), tint = tint)
@@ -230,9 +230,9 @@ private fun VTextButton(icon: ImageVector, label: String, enabled: Boolean = tru
         Modifier.heightIn(min = 48.dp).clip(CircleShape).clickable(enabled = enabled, onClick = onClick).padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(icon, null, Modifier.size(24.dp), tint = if (enabled) VText else VSoft)
+        Icon(icon, null, Modifier.size(20.dp), tint = if (enabled) VText else VSoft)
         Spacer(Modifier.width(8.dp))
-        Text(label, color = if (enabled) VText else VSoft, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+        Text(label, color = if (enabled) VText else VSoft, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
     }
 }
 

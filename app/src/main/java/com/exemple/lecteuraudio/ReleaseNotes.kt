@@ -15,7 +15,8 @@ object ReleaseNotes {
 
     private val raw = listOf(
         ReleaseNote(
-            CURRENT, "03/12/2026", listOf(
+            CURRENT, "04/12/2026", listOf(
+                "Skin Disque vinyle : textes et boutons du lecteur réduits ; platine rétrécie pour ne plus empiéter sur les commandes.",
                 "Blue Silver Glass : fond et panneaux jour assombris, boutons de lecture et titre du morceau plus petits, menu de gauche mieux ajusté.",
                 "Nouveau skin « Disque vinyle » (Paramètres → Affichage → Thème), en paysage : la file d'attente de l'application reste à gauche, platine au milieu (la pochette tourne comme étiquette du disque), infos et commandes à droite, boutons Paroles et File d'attente.",
                 "Options conservées : égaliseur, visualiseur, tempo, favori, choix de pochette, menu du titre.",
