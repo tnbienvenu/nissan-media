@@ -73,6 +73,7 @@ fun AboutScreen(onBack: () -> Unit) {
         InfoRow("Android", "${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})")
         InfoRow("Appareil", "${Build.MANUFACTURER} ${Build.MODEL}".trim())
         InfoRow("Moteur", "Media3 1.5 · FFmpeg · normalisation ITU-R BS.1770")
+        InfoRow("Auteur", "TANO Bienvenu")
 
         Spacer(Modifier.height(24.dp))
         Text("NOTES DE VERSION", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
