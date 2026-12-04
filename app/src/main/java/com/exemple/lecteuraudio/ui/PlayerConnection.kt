@@ -49,7 +49,8 @@ class PlayerConnection {
         val ids = (0 until c.mediaItemCount).joinToString(",") { c.getMediaItemAt(it).mediaId }
         ctx.getSharedPreferences("last_play", Context.MODE_PRIVATE).edit()
             .putString("ids", ids).putInt("index", c.currentMediaItemIndex)
-            .putLong("pos", c.currentPosition.coerceAtLeast(0L)).apply()
+            .putLong("pos", c.currentPosition.coerceAtLeast(0L))
+            .putBoolean("shuffle", c.shuffleModeEnabled).putInt("repeat", c.repeatMode).apply()
     }
 
     /** Charge la dernière lecture sans la lancer. Retourne false s'il n'y a rien à reprendre. */
@@ -66,6 +67,8 @@ class PlayerConnection {
             c.prepare()
             return true
         }
+        c.shuffleModeEnabled = prefs.getBoolean("shuffle", false)
+        c.repeatMode = prefs.getInt("repeat", Player.REPEAT_MODE_OFF)
         val savedIndex = prefs.getInt("index", 0)
         val currentId = ids.getOrNull(savedIndex)
         val tracks = ids.mapNotNull { byId[it] }
@@ -80,7 +83,7 @@ class PlayerConnection {
     private val listener = object : Player.Listener {
         override fun onEvents(player: Player, events: Player.Events) {
             refresh(player, events.contains(Player.EVENT_TIMELINE_CHANGED))
-            if (events.containsAny(Player.EVENT_TIMELINE_CHANGED, Player.EVENT_MEDIA_ITEM_TRANSITION, Player.EVENT_IS_PLAYING_CHANGED)) saveState()
+            if (events.containsAny(Player.EVENT_TIMELINE_CHANGED, Player.EVENT_MEDIA_ITEM_TRANSITION, Player.EVENT_IS_PLAYING_CHANGED, Player.EVENT_SHUFFLE_MODE_ENABLED_CHANGED, Player.EVENT_REPEAT_MODE_CHANGED)) saveState()
         }
     }
 

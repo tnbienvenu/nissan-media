@@ -64,6 +64,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -116,7 +117,11 @@ fun MusicSection(
         if (libSettings.hideDuplicates) Duplicates.filter(allTracks) else allTracks
     }
     val loading by vm.loading.collectAsStateWithLifecycle()
-    var tab by rememberSaveable { mutableStateOf(LibTab.TITRES) }
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    var tab by rememberSaveable {
+        mutableStateOf(UiPrefs.get(ctx, "libtab")?.let { runCatching { LibTab.valueOf(it) }.getOrNull() } ?: LibTab.TITRES)
+    }
+    LaunchedEffect(tab) { UiPrefs.put(ctx, "libtab", tab.name) }
     var openGroup by remember { mutableStateOf<TrackGroup?>(null) }
     BackHandler(enabled = openGroup != null) { openGroup = null }
 
