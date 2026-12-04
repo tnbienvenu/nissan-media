@@ -48,6 +48,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
@@ -105,19 +106,7 @@ fun VinylNowPlaying(
     var dragging by remember { mutableStateOf<Float?>(null) }
     var showQueue by remember { mutableStateOf(false) }
     var showLyrics by remember { mutableStateOf(false) }
-    var angle by remember { mutableFloatStateOf(0f) }
     LaunchedEffect(player.controller) { while (true) { position = player.position(); delay(250) } }
-    // Le disque tourne pendant la lecture (≈ 33 tours/min)
-    LaunchedEffect(player.isPlaying) {
-        if (!player.isPlaying) return@LaunchedEffect
-        var last = 0L
-        while (true) {
-            withFrameNanos { t ->
-                if (last != 0L) angle = (angle + (t - last) / 1_000_000_000f * 120f) % 360f
-                last = t
-            }
-        }
-    }
     val duration = player.durationMs.coerceAtLeast(1L).toFloat()
     val stats by PlayStats.state.collectAsStateWithLifecycle()
     val favorite = player.currentMediaId?.let { it in stats.favorites } == true
@@ -125,22 +114,39 @@ fun VinylNowPlaying(
 
     CompositionLocalProvider(LocalContentColor provides VText) {
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(VBg1, VBg2)))) {
-            Row(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 8.dp)) {
+            Row(Modifier.weight(1f).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 // ───────── Options de gauche de l'application : file d'attente ─────────
                 Column(Modifier.weight(0.30f).fillMaxHeight().glass(androidx.compose.foundation.shape.RoundedCornerShape(24.dp))) {
                     Box(Modifier.size(48.dp).clip(CircleShape).clickable(onClick = onBack), contentAlignment = Alignment.Center) {
                         Icon(Icons.Rounded.KeyboardArrowDown, "Fermer", Modifier.size(30.dp), tint = VText)
                     }
-                    QueuePanel(player, Modifier.fillMaxSize())
+                    QueuePanel(player, Modifier.fillMaxSize(), compact = true)
                 }
                 Spacer(Modifier.width(12.dp))
-                // ───────── Platine ─────────
-                BoxWithConstraints(Modifier.weight(0.27f).fillMaxHeight(), contentAlignment = Alignment.Center) {
-                    Box(Modifier.size(minOf(maxWidth, maxHeight))) {
-                        if (showSpectrum) {
-                            spectrumArtwork(Modifier.fillMaxSize().padding(12.dp))
-                        } else {
-                            Turntable(player, angle, Modifier.fillMaxSize())
+                // ───────── Cadre analyseur de spectre : pochette (70 %) au-dessus des barres ─────────
+                Column(
+                    Modifier.weight(0.27f).fillMaxHeight().glass(androidx.compose.foundation.shape.RoundedCornerShape(24.dp)).padding(10.dp),
+                ) {
+                    Box(Modifier.fillMaxWidth().weight(if (showSpectrum) 0.55f else 1f)) {
+                        spectrumArtwork(Modifier.fillMaxSize().graphicsLayer { alpha = 0.7f })
+                    }
+                    if (showSpectrum) {
+                        Spacer(Modifier.height(8.dp))
+                        Box(Modifier.fillMaxWidth().weight(0.45f)) {
+                            Canvas(Modifier.fillMaxSize()) {
+                                val dash = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 6.dp.toPx()))
+                                for (i in 1..3) {
+                                    val y = size.height * i / 4f
+                                    drawLine(VLine.copy(alpha = 0.5f), Offset(0f, y), Offset(size.width, y), 1.dp.toPx(), pathEffect = dash)
+                                }
+                            }
+                            SpectrumVisualizer(isPlaying = player.isPlaying, modifier = Modifier.fillMaxSize(), bars = 24)
+                        }
+                        Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                            listOf("60", "150", "400", "1k", "2,5k", "6k", "16k").forEach {
+                                Text(it, color = VSoft, fontSize = 9.sp, maxLines = 1)
+                            }
                         }
                     }
                 }
@@ -208,6 +214,41 @@ fun VinylNowPlaying(
                     }
                 }
             }
+            // ───────── Bandeau d'informations en bas ─────────
+            val speed by rememberSpeedKmh()
+            val clock by produceState("", Unit) {
+                val tf = java.text.SimpleDateFormat("HH:mm", java.util.Locale.FRANCE)
+                val df = java.text.SimpleDateFormat("EEE dd MMM yyyy", java.util.Locale.FRANCE)
+                while (true) { val n = java.util.Date(); value = tf.format(n) + "|" + df.format(n); delay(1000) }
+            }
+            val next = player.queue.getOrNull(player.currentIndex + 1)
+                ?: if (player.repeatMode == Player.REPEAT_MODE_ALL) player.queue.firstOrNull() else null
+            Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.weight(0.30f), verticalAlignment = Alignment.Bottom) {
+                    Text(clock.substringBefore('|'), color = VText, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.width(10.dp))
+                    Text(clock.substringAfter('|', ""), color = VSoft, fontSize = 13.sp, modifier = Modifier.padding(bottom = 3.dp), maxLines = 1)
+                }
+                Spacer(Modifier.width(12.dp))
+                Row(Modifier.weight(0.27f), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.Bottom) {
+                    val v = speed
+                    val col = when { v == null -> VSoft; v > 100 -> Color(0xFFFF4D4D); v > 60 -> Color(0xFFFF9F43); else -> VAccent }
+                    Text(v?.toString() ?: "—", color = col, fontSize = 30.sp, fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.width(6.dp))
+                    Text("km/h", color = VSoft, fontSize = 12.sp, modifier = Modifier.padding(bottom = 4.dp))
+                }
+                Spacer(Modifier.width(12.dp))
+                Row(Modifier.weight(0.43f), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+                    Text("À VENIR", color = VSoft, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.width(8.dp))
+                    Text(next?.title ?: "-", color = VText, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                    if (next != null) {
+                        Spacer(Modifier.width(8.dp))
+                        Artwork(next.uri, Modifier.size(34.dp), corner = 6.dp)
+                    }
+                }
+            }
+            }
         }
     }
     if (showQueue) QueueSheet(player) { showQueue = false }
@@ -259,49 +300,5 @@ private fun VinylSeekBar(fraction: Float, onSeeking: (Float) -> Unit, onSeekDone
         drawLine(VLine, Offset(r, y), Offset(size.width - r, y), 2.dp.toPx(), StrokeCap.Round)
         drawLine(VAccent, Offset(r, y), Offset(x, y), 2.dp.toPx(), StrokeCap.Round)
         drawCircle(VAccent, r, Offset(x, y))
-    }
-}
-
-/** Platine : disque noir à sillons, pochette en étiquette (tourne), bras de lecture. */
-@Composable
-private fun Turntable(player: PlayerConnection, angle: Float, modifier: Modifier) {
-    BoxWithConstraints(modifier) {
-        val s = maxWidth
-        val disc = s * 0.82f
-        // Disque
-        Canvas(Modifier.fillMaxSize()) {
-            val c = Offset(size.width * 0.5f, size.height * 0.58f)
-            val r = size.width * 0.41f
-            drawCircle(Color(0xFF2A2B2F), r, c, style = Stroke(3.dp.toPx()))
-            drawCircle(Color(0xFF121214), r - 3.dp.toPx(), c)
-            var rr = r * 0.97f
-            while (rr > r * 0.66f) {
-                drawCircle(Color.White.copy(alpha = 0.05f), rr, c, style = Stroke(1.dp.toPx()))
-                rr -= r * 0.045f
-            }
-        }
-        // Étiquette = pochette (tourne)
-        Box(
-            Modifier.align(Alignment.TopStart)
-                .padding(start = (s - disc * 0.60f) / 2, top = s * 0.58f - disc * 0.30f)
-                .size(disc * 0.60f)
-                .graphicsLayer { rotationZ = angle }
-                .clip(CircleShape),
-        ) {
-            Artwork(player.currentUri, Modifier.fillMaxSize(), sizePx = 600, corner = 0.dp)
-        }
-        // Trou central
-        Box(Modifier.align(Alignment.TopStart).padding(start = s / 2 - 5.dp, top = s * 0.58f - 5.dp).size(10.dp).clip(CircleShape).background(VBg2))
-        // Bras de lecture
-        Canvas(Modifier.fillMaxSize()) {
-            val pivot = Offset(size.width * 0.52f, size.height * 0.07f)
-            val head = Offset(size.width * 0.80f, size.height * 0.40f)
-            val bend = Offset(size.width * 0.52f + size.width * 0.12f, size.height * 0.07f + size.height * 0.22f)
-            drawLine(VText, pivot, bend, 3.dp.toPx(), StrokeCap.Round)
-            drawLine(VText, bend, head, 3.dp.toPx(), StrokeCap.Round)
-            drawCircle(VBg2, 11.dp.toPx(), pivot)
-            drawCircle(VText, 11.dp.toPx(), pivot, style = Stroke(3.dp.toPx()))
-            drawCircle(VText, 6.dp.toPx(), head)
-        }
     }
 }

@@ -78,6 +78,7 @@ import com.exemple.lecteuraudio.data.PlaylistKind
 import com.exemple.lecteuraudio.data.Track
 
 private enum class LibTab(val label: String, val icon: ImageVector) {
+    LISTES("Listes", Icons.Rounded.MusicNote),
     TITRES("Chansons", Icons.Rounded.MusicNote),
     ARTISTES("Artistes", Icons.Rounded.Person),
     DOSSIERS("Dossiers", Icons.Rounded.Folder),
@@ -95,7 +96,8 @@ private enum class SortBy(val label: String) {
     }
 }
 
-data class TrackGroup(val title: String, val subtitle: String, val tracks: List<Track>)
+/** [chain] : pour un dossier, ses titres puis ceux des dossiers suivants (ordre de l'onglet Dossiers). */
+data class TrackGroup(val title: String, val subtitle: String, val tracks: List<Track>, val chain: List<Track>? = null)
 
 /** Section « Musique » : titres, artistes, dossiers. */
 @Composable
@@ -105,6 +107,7 @@ fun MusicSection(
     onAddToPlaylist: (AddRequest) -> Unit,
     searchOpen: Boolean = false,
     onCloseSearch: () -> Unit = {},
+    playlists: @Composable () -> Unit = {},
 ) {
     val allTracks by vm.tracks.collectAsStateWithLifecycle()
     val libSettings by LibrarySettings.state.collectAsStateWithLifecycle()
@@ -124,9 +127,11 @@ fun MusicSection(
         }.sortedBy { it.title.lowercase() }
     }
     val folders = remember(tracks) {
-        tracks.groupBy { it.folder }.map { (name, t) ->
+        val base = tracks.groupBy { it.folder }.map { (name, t) ->
             TrackGroup(name, "${t.size} titres", t.sortedBy { it.title.lowercase() })
         }.sortedBy { it.title.lowercase() }
+        // Lecture enchaînée : le dossier choisi, puis les suivants
+        base.mapIndexed { i, g -> g.copy(chain = base.drop(i).flatMap { it.tracks }) }
     }
 
     val genres = remember(tracks) {
@@ -174,6 +179,7 @@ fun MusicSection(
                     }
                 }
                 when (tab) {
+                    LibTab.LISTES -> playlists()
                     LibTab.TITRES -> AllTracks(tracks, player, addTracks, searchOpen, onCloseSearch)
                     LibTab.ARTISTES -> GroupList(artists, player) { openGroup = it }
                     LibTab.DOSSIERS -> GroupList(folders, player) { openGroup = it }
@@ -269,6 +275,7 @@ private fun TrackList(
     onAdd: (List<Track>) -> Unit,
     header: (@Composable () -> Unit)? = null,
     fab: (@Composable () -> Unit)? = null,
+    chain: List<Track>? = null,
 ) {
     // Mode Sélection : appui long sur un titre
     var selected by remember(tracks) { mutableStateOf<Set<Long>>(emptySet()) }
@@ -284,7 +291,7 @@ private fun TrackList(
                     t,
                     isCurrent = player.currentMediaId == t.id.toString(),
                     selected = if (selecting) t.id in selected else null,
-                    onClick = { if (selecting) selected = selected.toggle(t.id) else player.play(tracks, index) },
+                    onClick = { if (selecting) selected = selected.toggle(t.id) else if (chain != null) player.play(chain, chain.indexOfFirst { it.id == t.id }.coerceAtLeast(0)) else player.play(tracks, index) },
                     onLongClick = { selected = selected.toggle(t.id) },
                     onPlayNext = { player.playNext(listOf(t)) },
                     onEnqueue = { player.enqueue(listOf(t)) },
@@ -425,7 +432,7 @@ private fun GroupDetail(
     onBack: () -> Unit,
     onAdd: (List<Track>) -> Unit,
 ) {
-    TrackList(group.tracks, player, onAdd, header = {
+    TrackList(group.tracks, player, onAdd, chain = group.chain, header = {
         Column {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Retour") }
@@ -443,7 +450,7 @@ private fun GroupDetail(
                     Text(group.subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Spacer(Modifier.height(10.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(onClick = { player.play(group.tracks, 0) }) {
+                        Button(onClick = { player.play(group.chain ?: group.tracks, 0) }) {
                             Icon(Icons.Rounded.PlayArrow, null); Spacer(Modifier.width(4.dp)); Text("LIRE")
                         }
                         OutlinedButton(onClick = { player.play(group.tracks, 0, shuffled = true) }) {

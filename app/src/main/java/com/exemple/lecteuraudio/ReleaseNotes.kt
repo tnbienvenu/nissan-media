@@ -16,6 +16,17 @@ object ReleaseNotes {
     private val raw = listOf(
         ReleaseNote(
             CURRENT, "04/12/2026", listOf(
+                "Skin Disque vinyle (maintenant par défaut) : la platine est remplacée par un cadre analyseur de spectre, de même hauteur que la file d'attente, avec la pochette agrandie au-dessus des barres (transparence 30 %).",
+                "Bandeau du bas : heure, date, vitesse du véhicule (GPS du boîtier : bleu jusqu'à 60 km/h, orange de 61 à 100, rouge au-delà) et « À venir » avec la pochette du titre suivant.",
+                "Textes du lecteur et de la file d'attente réduits ; la vitesse demande l'autorisation de localisation une seule fois, rien n'est enregistré.",
+                "Au démarrage : écran lecteur avec la dernière piste chargée, en pause, à sa position.",
+                "Depuis un dossier : le titre choisi, la suite du dossier, puis les dossiers suivants.",
+                "Barre de gauche : icônes seules, pastel style verre liquide, centrées ; Listes devient le premier onglet (musique et vidéos) ; Paramètres et À propos remplacent « Plus ».",
+                "Lecteur vidéo : bouton RÉPÉTER (dossier en boucle, ou une seule vidéo), égaliseur, panneau de réglages du son et normalisation retirés (son d'origine).",
+            )
+        ),
+        ReleaseNote(
+            "1.30", "04/12/2026", listOf(
                 "Skin Disque vinyle : textes et boutons du lecteur réduits ; platine rétrécie pour ne plus empiéter sur les commandes.",
                 "Blue Silver Glass : fond et panneaux jour assombris, boutons de lecture et titre du morceau plus petits, menu de gauche mieux ajusté.",
                 "Nouveau skin « Disque vinyle » (Paramètres → Affichage → Thème), en paysage : la file d'attente de l'application reste à gauche, platine au milieu (la pochette tourne comme étiquette du disque), infos et commandes à droite, boutons Paroles et File d'attente.",
