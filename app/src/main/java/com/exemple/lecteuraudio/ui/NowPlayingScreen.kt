@@ -114,7 +114,8 @@ fun NowPlayingScreen(
 ) {
     var showQueue by remember { mutableStateOf(false) }
     // Pochette en grand par défaut ; le visualiseur s'active avec son bouton
-    var showSpectrum by rememberSaveable { mutableStateOf(LocalSkin.current.vinyl) }
+    val vinylDefault = LocalSkin.current.vinyl
+    var showSpectrum by rememberSaveable { mutableStateOf(vinylDefault) }
     val pc = rememberPastelColors(player.currentUri)
 
     val topIcons: @Composable () -> Unit = {
