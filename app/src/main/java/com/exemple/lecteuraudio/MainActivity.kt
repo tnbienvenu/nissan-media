@@ -116,7 +116,21 @@ private fun isGranted(context: Context, permission: String) =
 @Composable
 private fun App(player: PlayerConnection, vm: LibraryViewModel = viewModel()) {
     val context = LocalContext.current
-    var screen by rememberSaveable { mutableStateOf(Screen.HOME) }
+    // Au démarrage à froid : l'écran affiché à la fermeture (lecteur ou bibliothèque)
+    val hadSavedScreen = remember { com.exemple.lecteuraudio.ui.UiPrefs.get(context, "screen") != null }
+    var screen by rememberSaveable {
+        mutableStateOf(
+            if (StartState.done) Screen.HOME
+            else com.exemple.lecteuraudio.ui.UiPrefs.get(context, "screen")?.let { runCatching { Screen.valueOf(it) }.getOrNull() } ?: Screen.HOME
+        )
+    }
+    LaunchedEffect(screen) {
+        val main = when (screen) {
+            Screen.HOME, Screen.SETTINGS, Screen.ABOUT -> Screen.HOME
+            else -> Screen.NOW_PLAYING
+        }
+        com.exemple.lecteuraudio.ui.UiPrefs.put(context, "screen", main.name)
+    }
     var beforeEq by rememberSaveable { mutableStateOf(Screen.HOME) }
     var shownGroup by remember { mutableStateOf<com.exemple.lecteuraudio.ui.TrackGroup?>(null) }
 
@@ -146,7 +160,10 @@ private fun App(player: PlayerConnection, vm: LibraryViewModel = viewModel()) {
     LaunchedEffect(player.controller, libTracks) {
         if (StartState.done || player.controller == null || libTracks.isEmpty()) return@LaunchedEffect
         StartState.done = true
-        if (player.restoreLast(libTracks.associateBy { it.id }, com.exemple.lecteuraudio.data.PlayStats.recentlyPlayed(libTracks, limit = 1).firstOrNull()) && screen == Screen.HOME) screen = Screen.NOW_PLAYING
+        val restored = player.restoreLast(libTracks.associateBy { it.id }, com.exemple.lecteuraudio.data.PlayStats.recentlyPlayed(libTracks, limit = 1).firstOrNull())
+        // Rien à reprendre : bibliothèque ; première ouverture avec une piste reprise : lecteur
+        if (!restored) { if (screen == Screen.NOW_PLAYING) screen = Screen.HOME }
+        else if (!hadSavedScreen) screen = Screen.NOW_PLAYING
     }
     // Position sauvegardée régulièrement pour la reprise
     LaunchedEffect(player.controller) { while (true) { kotlinx.coroutines.delay(5000); player.saveState() } }

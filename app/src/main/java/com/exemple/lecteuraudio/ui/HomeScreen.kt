@@ -79,7 +79,10 @@ fun HomeScreen(
     onOpenAbout: () -> Unit,
 ) {
     val context = LocalContext.current
-    var section by rememberSaveable { mutableStateOf(Section.MUSIQUE) }
+    var section by rememberSaveable {
+        mutableStateOf(UiPrefs.get(context, "section")?.let { runCatching { Section.valueOf(it) }.getOrNull() } ?: Section.MUSIQUE)
+    }
+    LaunchedEffect(section) { UiPrefs.put(context, "section", section.name) }
     var addRequest by remember { mutableStateOf<AddRequest?>(null) }
     // Demande venue de l'écran lecteur (menu Musique / Vidéos / Listes)
     LaunchedEffect(Unit) { HomeNav.pending?.let { section = it; HomeNav.pending = null } }
