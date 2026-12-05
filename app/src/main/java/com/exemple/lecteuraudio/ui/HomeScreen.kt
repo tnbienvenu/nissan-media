@@ -290,7 +290,6 @@ private fun LiquidIcon(
     val shape = RoundedCornerShape(18.dp)
     Box(
         Modifier.size(width = 60.dp, height = 50.dp)
-            .drawBehind { drawRoundRect(tint.copy(alpha = if (selected) 0.40f else 0.22f), topLeft = androidx.compose.ui.geometry.Offset(-4.dp.toPx(), -2.dp.toPx()), size = androidx.compose.ui.geometry.Size(size.width + 8.dp.toPx(), size.height + 8.dp.toPx()), cornerRadius = androidx.compose.ui.geometry.CornerRadius(22.dp.toPx())) }
             .clip(shape)
             .background(Brush.verticalGradient(listOf(tint.copy(alpha = if (selected) 0.85f else 0.6f), tint.copy(alpha = if (selected) 0.5f else 0.28f))))
             .border(if (selected) 2.dp else 1.dp, Color.White.copy(alpha = if (selected) 0.95f else 0.45f), shape)

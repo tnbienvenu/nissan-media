@@ -5,7 +5,7 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 adb shell mkdir -p /sdcard/Music/Test
 adb push media/. /sdcard/Music/Test/
 adb shell content call --uri content://media/ --method scan_volume --arg external_primary
-sleep 8
+sleep 25
 for p in READ_MEDIA_AUDIO READ_MEDIA_VIDEO POST_NOTIFICATIONS ACCESS_FINE_LOCATION; do adb shell pm grant $PKG android.permission.$p; done
 adb shell wm size 1280x600; adb shell wm density 200
 adb shell settings put system accelerometer_rotation 0; adb shell settings put system user_rotation 1
@@ -33,7 +33,7 @@ PY
 adb shell am force-stop $PKG; setmode NUIT
 adb shell am start -n $PKG/.MainActivity; sleep 12
 adb exec-out screencap -p > shots/01_demarrage_bibliotheque.png
-tap_text "Tu es le Dieu"; sleep 5
+tap_text "01"; sleep 5
 adb exec-out screencap -p > shots/02_lecteur_nuit.png
 adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb pull /sdcard/ui.xml shots/ui_lecteur.xml >/dev/null 2>&1
 adb shell input keyevent KEYCODE_BACK; sleep 1
