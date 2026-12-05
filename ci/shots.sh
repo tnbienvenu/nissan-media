@@ -8,7 +8,14 @@ adb shell content call --uri content://media/ --method scan_volume --arg externa
 sleep 25
 for p in READ_MEDIA_AUDIO READ_MEDIA_VIDEO POST_NOTIFICATIONS ACCESS_FINE_LOCATION; do adb shell pm grant $PKG android.permission.$p; done
 adb shell wm size 1280x600; adb shell wm density 200
-adb shell wm user-rotation lock 1
+ensure_landscape() {
+  for r in 0 1 2 3; do
+    adb shell wm user-rotation lock $r; sleep 3
+    adb exec-out screencap -p > /tmp/probe.png
+    if python3 -c "import struct,sys;d=open('/tmp/probe.png','rb').read(32);w,h=struct.unpack('>II',d[16:24]);sys.exit(0 if w>h else 1)"; then echo "paysage avec rotation $r"; return; fi
+  done
+}
+ensure_landscape
 sleep 3
 
 setmode() { # JOUR | NUIT
@@ -35,14 +42,14 @@ PY
 adb shell am force-stop $PKG; setmode NUIT
 adb shell am start -n $PKG/.MainActivity; sleep 12
 adb exec-out screencap -p > shots/01_demarrage_bibliotheque.png
-adb shell wm user-rotation lock 1; sleep 2
+ensure_landscape
 tap_text "01"; sleep 4
 tap_text "01"; sleep 4
 adb exec-out screencap -p > shots/02_lecteur_nuit.png
 adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb pull /sdcard/ui.xml shots/ui_lecteur.xml >/dev/null 2>&1
 adb shell am force-stop $PKG; setmode JOUR
 adb shell am start -n $PKG/.MainActivity; sleep 12
-adb shell wm user-rotation lock 1; sleep 3
+ensure_landscape
 adb exec-out screencap -p > shots/03_redemarrage_jour.png
 adb logcat -d -s AndroidRuntime:E > shots/crash.txt || true
 [ -s shots/crash.txt ] || rm -f shots/crash.txt
