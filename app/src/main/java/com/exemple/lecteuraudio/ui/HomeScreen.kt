@@ -3,7 +3,7 @@ package com.exemple.lecteuraudio.ui
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.size
@@ -290,7 +290,7 @@ private fun LiquidIcon(
     val shape = RoundedCornerShape(18.dp)
     Box(
         Modifier.size(width = 60.dp, height = 50.dp)
-            .shadow(if (selected) 10.dp else 5.dp, shape, ambientColor = tint, spotColor = tint)
+            .drawBehind { drawRoundRect(tint.copy(alpha = if (selected) 0.40f else 0.22f), topLeft = androidx.compose.ui.geometry.Offset(-4.dp.toPx(), -2.dp.toPx()), size = androidx.compose.ui.geometry.Size(size.width + 8.dp.toPx(), size.height + 8.dp.toPx()), cornerRadius = androidx.compose.ui.geometry.CornerRadius(22.dp.toPx())) }
             .clip(shape)
             .background(Brush.verticalGradient(listOf(tint.copy(alpha = if (selected) 0.85f else 0.6f), tint.copy(alpha = if (selected) 0.5f else 0.28f))))
             .border(if (selected) 2.dp else 1.dp, Color.White.copy(alpha = if (selected) 0.95f else 0.45f), shape)
