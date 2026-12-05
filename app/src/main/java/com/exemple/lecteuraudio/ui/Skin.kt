@@ -20,7 +20,7 @@ import java.util.Calendar
  *   d'après le pack de maquettes autoradio. Mode Jour, Nuit ou Auto (nuit de 19 h à 7 h).
  */
 object SkinSettings {
-    enum class Skin(val label: String) { BLUE_SILVER("Blue Silver Glass"), VINYL("Disque vinyle"), VERRE("Verre sombre"), FLAT("Flat design") }
+    enum class Skin(val label: String) { BLUE_SILVER("Blue Silver Glass"), VINYL("Bleu nuit"), VERRE("Verre sombre"), FLAT("Flat design") }
     enum class Mode(val label: String) { JOUR("Jour"), NUIT("Nuit"), AUTO("Auto") }
 
     data class State(val skin: Skin = Skin.VINYL, val mode: Mode = Mode.AUTO)
