@@ -9,6 +9,22 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.KeyboardArrowUp
+import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material.icons.rounded.PlayCircle
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.Path
+import com.exemple.lecteuraudio.data.PlaylistKind
+import com.exemple.lecteuraudio.data.PlaylistRepository
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -75,17 +91,37 @@ import com.exemple.lecteuraudio.data.Track
 import kotlinx.coroutines.delay
 import androidx.compose.runtime.withFrameNanos
 
-/** Couleurs du skin « Disque vinyle » (noir, blanc, point bleu) d'après la photo de l'autoradio. */
-private val VBg1 = Color(0xFF17181B)
-private val VBg2 = Color(0xFF050506)
-private val VText = Color(0xFFF2F2F4)
-private val VSoft = Color(0xFF9B9BA3)
-private val VLine = Color(0xFF55565C)
-private val VAccent = Color(0xFF2F8CFF)
+/** Palette « bleu nuit premium » (nuit) et sa variante de jour : mêmes rôles, mêmes dispositions. */
+private class NP(val night: Boolean) {
+    val bg = if (night) Color(0xFF030711) else Color(0xFFE6F0FA)
+    val text = if (night) Color(0xFFF2F5FA) else Color(0xFF0B1B33)
+    val soft = if (night) Color(0xFFB5BECC) else Color(0xFF3F5270)
+    val line = if (night) Color(0xFF1A4F9A) else Color(0xFF7FA6D6)
+    val glow = if (night) Color(0xFF2F86FF) else Color(0xFF1F6FC4)
+    val accent = if (night) Color(0xFF398EE0) else Color(0xFF1F6FC4)
+    val light = if (night) Color(0xFF75B8EE) else Color(0xFF1F6FC4)
+    val panelTop = if (night) Color(0xFF0E244E) else Color(0xFFFFFFFF)
+    val panelBottom = if (night) Color(0xFF040C1E) else Color(0xFFE3EEFA)
+    val selA = if (night) Color(0xFF1D5CC0) else Color(0xFF2F7BE0)
+    val selB = if (night) Color(0xFF123A85) else Color(0xFF1D5CC0)
+    val pill1 = if (night) Color(0xFF10306C) else Color(0xFFD8E8FB)
+    val pill2 = if (night) Color(0xFF061738) else Color(0xFFB8D3F2)
+    val tile1 = Color(0xFF1F5FC4)
+    val tile2 = Color(0xFF0A2A66)
+}
+
+private fun Modifier.npPanel(p: NP, radius: androidx.compose.ui.unit.Dp = 22.dp): Modifier {
+    val shape = RoundedCornerShape(radius)
+    return this
+        .shadow(8.dp, shape, ambientColor = p.glow, spotColor = p.glow)
+        .clip(shape)
+        .background(Brush.verticalGradient(listOf(p.panelTop, p.panelBottom)))
+        .border(1.5.dp, Brush.verticalGradient(listOf(p.line, p.glow)), shape)
+}
 
 /**
- * Skin « Disque vinyle » (paysage) : platine à gauche (la pochette est l'étiquette du disque, bras de lecture),
- * infos, options, progression, commandes, Paroles et File d'attente à droite ; la file d'attente de l'application reste à gauche.
+ * Écran de lecture paysage « bleu nuit » : file d'attente à gauche, pochette et spectre au centre,
+ * titre, options, progression, commandes, Paroles / Vidéo à droite, bandeau heure · vitesse · À venir en bas.
  * Les options sont celles de l'application : égaliseur, visualiseur, tempo, favori, pochette, menu du titre.
  */
 @Composable
@@ -104,187 +140,296 @@ fun VinylNowPlaying(
 ) {
     var position by remember { mutableLongStateOf(0L) }
     var dragging by remember { mutableStateOf<Float?>(null) }
-    var showQueue by remember { mutableStateOf(false) }
     var showLyrics by remember { mutableStateOf(false) }
     LaunchedEffect(player.controller) { while (true) { position = player.position(); delay(250) } }
     val duration = player.durationMs.coerceAtLeast(1L).toFloat()
     val stats by PlayStats.state.collectAsStateWithLifecycle()
     val favorite = player.currentMediaId?.let { it in stats.favorites } == true
     val shown = dragging ?: position.toFloat()
+    val skinState by SkinSettings.state.collectAsStateWithLifecycle()
+    val night = when (skinState.mode) {
+        SkinSettings.Mode.JOUR -> false
+        SkinSettings.Mode.NUIT -> true
+        SkinSettings.Mode.AUTO -> SkinSettings.isNightHour()
+    }
+    val p = NP(night)
 
-    CompositionLocalProvider(LocalContentColor provides VText) {
-        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(VBg1, VBg2)))) {
-            Column(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 8.dp)) {
-            Row(Modifier.weight(1f).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                // ───────── Options de gauche de l'application : file d'attente ─────────
-                Column(Modifier.weight(0.30f).fillMaxHeight().glass(androidx.compose.foundation.shape.RoundedCornerShape(24.dp))) {
-                    Box(Modifier.size(48.dp).clip(CircleShape).clickable(onClick = onBack), contentAlignment = Alignment.Center) {
-                        Icon(Icons.Rounded.KeyboardArrowDown, "Fermer", Modifier.size(30.dp), tint = VText)
-                    }
-                    QueuePanel(player, Modifier.fillMaxSize(), compact = true)
+    CompositionLocalProvider(LocalContentColor provides p.text) {
+        Box(Modifier.fillMaxSize().background(p.bg)) {
+            // courbes lumineuses du bandeau supérieur
+            Canvas(Modifier.fillMaxWidth().height(46.dp)) {
+                val w = size.width; val h = size.height
+                val brush = Brush.horizontalGradient(listOf(Color.Transparent, p.glow, p.light, p.glow, Color.Transparent))
+                val path = Path().apply {
+                    moveTo(w * 0.04f, h * 0.35f)
+                    cubicTo(w * 0.22f, h * 0.2f, w * 0.34f, h * 0.7f, w * 0.44f, h * 0.95f)
+                    lineTo(w * 0.56f, h * 0.95f)
+                    cubicTo(w * 0.66f, h * 0.7f, w * 0.78f, h * 0.2f, w * 0.96f, h * 0.35f)
                 }
-                Spacer(Modifier.width(12.dp))
-                // ───────── Cadre analyseur de spectre : pochette (70 %) au-dessus des barres ─────────
-                Column(
-                    Modifier.weight(0.27f).fillMaxHeight().glass(androidx.compose.foundation.shape.RoundedCornerShape(24.dp)).padding(10.dp),
-                ) {
-                    Box(Modifier.fillMaxWidth().weight(if (showSpectrum) 0.55f else 1f)) {
-                        spectrumArtwork(Modifier.fillMaxSize().graphicsLayer { alpha = 0.7f })
-                    }
-                    if (showSpectrum) {
-                        Spacer(Modifier.height(8.dp))
-                        Box(Modifier.fillMaxWidth().weight(0.45f)) {
-                            Canvas(Modifier.fillMaxSize()) {
-                                val dash = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 6.dp.toPx()))
-                                for (i in 1..3) {
-                                    val y = size.height * i / 4f
-                                    drawLine(VLine.copy(alpha = 0.5f), Offset(0f, y), Offset(size.width, y), 1.dp.toPx(), pathEffect = dash)
+                drawPath(path, brush, style = Stroke(5.dp.toPx(), cap = StrokeCap.Round), alpha = 0.25f)
+                drawPath(path, brush, style = Stroke(1.6.dp.toPx(), cap = StrokeCap.Round))
+            }
+            Box(Modifier.align(Alignment.TopCenter).padding(top = 2.dp).size(34.dp).border(2.dp, p.text, CircleShape), contentAlignment = Alignment.Center) {
+                Text("MÉDIA", color = p.text, fontSize = 7.sp, fontWeight = FontWeight.Bold)
+            }
+            Column(Modifier.fillMaxSize().padding(start = 12.dp, end = 12.dp, top = 46.dp, bottom = 8.dp)) {
+                Row(Modifier.weight(1f).fillMaxWidth()) {
+                    // ───────── File d'attente ─────────
+                    NpQueue(player, p, onBack, Modifier.weight(0.33f).fillMaxHeight())
+                    Spacer(Modifier.width(10.dp))
+                    // ───────── Pochette et spectre ─────────
+                    Column(Modifier.weight(0.23f).fillMaxHeight()) {
+                        Box(
+                            Modifier.fillMaxWidth().weight(if (showSpectrum) 0.52f else 1f)
+                                .shadow(8.dp, RoundedCornerShape(26.dp), ambientColor = p.glow, spotColor = p.glow)
+                                .border(2.dp, p.glow, RoundedCornerShape(26.dp)).padding(5.dp)
+                                .border(1.dp, p.line, RoundedCornerShape(22.dp)).padding(3.dp).clip(RoundedCornerShape(20.dp)),
+                        ) { spectrumArtwork(Modifier.fillMaxSize()) }
+                        if (showSpectrum) {
+                            Spacer(Modifier.height(8.dp))
+                            Column(Modifier.fillMaxWidth().weight(0.48f)) {
+                                Box(Modifier.fillMaxWidth().weight(1f)) {
+                                    SpectrumVisualizer(
+                                        isPlaying = player.isPlaying, modifier = Modifier.fillMaxSize(), bars = 24,
+                                        colors = listOf(Color(0xFF7CC4FF), Color(0xFF1F86FF), Color(0xFF0A3F9F)),
+                                    )
+                                }
+                                Row(Modifier.fillMaxWidth().padding(top = 3.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                                    listOf("60", "150", "400", "1k", "2,5k", "6k", "16k").forEach {
+                                        Text(it, color = p.soft, fontSize = 11.sp, maxLines = 1)
+                                    }
                                 }
                             }
-                            SpectrumVisualizer(isPlaying = player.isPlaying, modifier = Modifier.fillMaxSize(), bars = 24)
                         }
-                        Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                            listOf("60", "150", "400", "1k", "2,5k", "6k", "16k").forEach {
-                                Text(it, color = VSoft, fontSize = 9.sp, maxLines = 1)
+                    }
+                    Spacer(Modifier.width(10.dp))
+                    // ───────── Titre, options, progression, commandes ─────────
+                    Box(Modifier.weight(0.44f).fillMaxHeight().npPanel(p, 24.dp)) {
+                        Column(
+                            Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 8.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text(
+                                    (player.metadata.title?.toString() ?: "Aucune piste").uppercase(), color = p.text,
+                                    fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
+                                )
+                                Text(
+                                    (player.metadata.artist?.toString()?.takeIf { it.isNotBlank() } ?: "Inconnu").uppercase(), color = p.text,
+                                    fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                            // six commandes secondaires, sans encadré
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
+                                VIcon(Icons.Rounded.Equalizer, "Égaliseur", onOpenEqualizer, tint = p.text, iconSize = 28.dp)
+                                Box(
+                                    Modifier.size(48.dp).clip(CircleShape)
+                                        .background(if (showSpectrum) Brush.radialGradient(listOf(p.selB, p.selA.copy(alpha = 0.3f))) else Brush.radialGradient(listOf(Color.Transparent, Color.Transparent)))
+                                        .clickable(onClick = onToggleSpectrum),
+                                    contentAlignment = Alignment.Center,
+                                ) { Icon(Icons.Rounded.GraphicEq, "Visualiseur", Modifier.size(28.dp), tint = if (showSpectrum) p.light else p.text) }
+                                VIcon(Icons.Rounded.Speed, "Tempo et son", onOpenEqualizer, tint = p.text, iconSize = 28.dp)
+                                VIcon(
+                                    if (favorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder, "Favori",
+                                    { PlayStats.toggleFavorite(player.currentMediaId) }, tint = if (favorite) p.light else p.text, iconSize = 28.dp,
+                                )
+                                Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) { coverMenu() }
+                                Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                                    TrackMenu(player, track, allTracks, onShowGroup, onLibraryChanged)
+                                }
+                            }
+                            Column(Modifier.fillMaxWidth()) {
+                                Row(Modifier.fillMaxWidth()) {
+                                    Text(formatTime(shown.toLong()), color = p.text, fontSize = 15.sp)
+                                    Spacer(Modifier.weight(1f))
+                                    Text(formatTime(player.durationMs), color = p.text, fontSize = 15.sp)
+                                }
+                                VinylSeekBar(
+                                    (shown / duration).coerceIn(0f, 1f), p,
+                                    onSeeking = { f -> dragging = f * duration },
+                                    onSeekDone = { dragging?.let { player.seekTo(it.toLong()) }; dragging = null },
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                            }
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                VIcon(Icons.Rounded.Shuffle, "Aléatoire", player::toggleShuffle, tint = if (player.shuffle) p.light else p.text, size = 52.dp, iconSize = 36.dp)
+                                VIcon(Icons.Rounded.SkipPrevious, "Précédent", player::previous, tint = p.text, size = 56.dp, iconSize = 44.dp)
+                                Box(
+                                    Modifier.size(84.dp)
+                                        .drawBehind { drawCircle(Brush.radialGradient(listOf(p.glow.copy(alpha = 0.55f), Color.Transparent)), radius = size.minDimension * 0.78f) }
+                                        .clip(CircleShape)
+                                        .background(Brush.radialGradient(listOf(p.selB, p.bg)))
+                                        .border(3.dp, p.glow, CircleShape)
+                                        .clickable(onClick = player::togglePlay),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Icon(if (player.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, "Lecture / Pause", Modifier.size(52.dp), tint = Color.White)
+                                }
+                                VIcon(Icons.Rounded.SkipNext, "Suivant", player::next, tint = p.text, size = 56.dp, iconSize = 44.dp)
+                                VIcon(
+                                    if (player.repeatMode == Player.REPEAT_MODE_ONE) Icons.Rounded.RepeatOne else Icons.Rounded.Repeat, "Répéter", player::cycleRepeat,
+                                    tint = if (player.repeatMode != Player.REPEAT_MODE_OFF) p.light else p.text, size = 52.dp, iconSize = 36.dp,
+                                )
+                            }
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                NpPill(Icons.Rounded.Lyrics, "PAROLES", p, track != null, Modifier.weight(1f)) { showLyrics = true }
+                                NpPill(Icons.Rounded.PlayCircle, "VIDÉO", p, true, Modifier.weight(1f)) { HomeNav.pending = Section.VIDEOS; onBack() }
                             }
                         }
                     }
                 }
-                Spacer(Modifier.width(12.dp))
-                // ───────── Infos et commandes ─────────
-                Column(Modifier.weight(0.43f).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.SpaceEvenly) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(
-                            player.metadata.title?.toString() ?: "Aucune piste", color = VText,
-                            fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
-                        )
-                        Text(
-                            player.metadata.artist?.toString()?.takeIf { it.isNotBlank() } ?: "Inconnu", color = VSoft,
-                            fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                    // Options
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
-                        VIcon(Icons.Rounded.Equalizer, "Égaliseur", onOpenEqualizer)
-                        VIcon(Icons.Rounded.GraphicEq, "Visualiseur", onToggleSpectrum, tint = if (showSpectrum) VAccent else VText)
-                        VIcon(Icons.Rounded.Speed, "Tempo et son", onOpenEqualizer)
-                        VIcon(
-                            if (favorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder, "Favori",
-                            { PlayStats.toggleFavorite(player.currentMediaId) }, tint = if (favorite) VAccent else VText,
-                        )
-                        Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) { coverMenu() }
-                        Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
-                            TrackMenu(player, track, allTracks, onShowGroup, onLibraryChanged)
-                        }
-                    }
-                    // Progression
-                    Column(Modifier.fillMaxWidth()) {
-                        Row(Modifier.fillMaxWidth()) {
-                            Text(formatTime(shown.toLong()), color = VText, fontSize = 12.sp)
-                            Spacer(Modifier.weight(1f))
-                            Text(formatTime(player.durationMs), color = VText, fontSize = 12.sp)
-                        }
-                        VinylSeekBar(
-                            (shown / duration).coerceIn(0f, 1f),
-                            onSeeking = { f -> dragging = f * duration },
-                            onSeekDone = { dragging?.let { player.seekTo(it.toLong()) }; dragging = null },
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                    }
-                    // Commandes
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
-                        VIcon(Icons.Rounded.Shuffle, "Aléatoire", player::toggleShuffle, tint = if (player.shuffle) VAccent else VSoft)
-                        VIcon(Icons.Rounded.SkipPrevious, "Précédent", player::previous, size = 52.dp, iconSize = 28.dp)
-                        Box(
-                            Modifier.size(62.dp).clip(CircleShape).border(2.5.dp, VText, CircleShape).clickable(onClick = player::togglePlay),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(if (player.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, "Lecture / Pause", Modifier.size(32.dp), tint = VText)
-                        }
-                        VIcon(Icons.Rounded.SkipNext, "Suivant", player::next, size = 52.dp, iconSize = 28.dp)
-                        VIcon(
-                            if (player.repeatMode == Player.REPEAT_MODE_ONE) Icons.Rounded.RepeatOne else Icons.Rounded.Repeat, "Répéter", player::cycleRepeat,
-                            tint = if (player.repeatMode != Player.REPEAT_MODE_OFF) VAccent else VSoft,
-                        )
-                    }
-                    // Paroles · File d'attente
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
-                        VTextButton(Icons.Rounded.Lyrics, "PAROLES", enabled = track != null) { showLyrics = true }
-                        VTextButton(Icons.AutoMirrored.Rounded.QueueMusic, "FILE D'ATTENTE") { showQueue = true }
-                    }
+                // ───────── Bandeau d'informations en bas ─────────
+                val speed by rememberSpeedKmh()
+                val clock by produceState("", Unit) {
+                    val tf = java.text.SimpleDateFormat("HH:mm", java.util.Locale.FRANCE)
+                    val df = java.text.SimpleDateFormat("EEE dd MMM yyyy", java.util.Locale.FRANCE)
+                    while (true) { val n = java.util.Date(); value = tf.format(n) + "|" + df.format(n); delay(1000) }
                 }
-            }
-            // ───────── Bandeau d'informations en bas ─────────
-            val speed by rememberSpeedKmh()
-            val clock by produceState("", Unit) {
-                val tf = java.text.SimpleDateFormat("HH:mm", java.util.Locale.FRANCE)
-                val df = java.text.SimpleDateFormat("EEE dd MMM yyyy", java.util.Locale.FRANCE)
-                while (true) { val n = java.util.Date(); value = tf.format(n) + "|" + df.format(n); delay(1000) }
-            }
-            val next = player.queue.getOrNull(player.currentIndex + 1)
-                ?: if (player.repeatMode == Player.REPEAT_MODE_ALL) player.queue.firstOrNull() else null
-            Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                Row(Modifier.weight(0.30f), verticalAlignment = Alignment.Bottom) {
-                    Text(clock.substringBefore('|'), color = VText, fontSize = 24.sp, fontWeight = FontWeight.Bold)
-                    Spacer(Modifier.width(10.dp))
-                    Text(clock.substringAfter('|', ""), color = VSoft, fontSize = 13.sp, modifier = Modifier.padding(bottom = 3.dp), maxLines = 1)
-                }
-                Spacer(Modifier.width(12.dp))
-                Row(Modifier.weight(0.27f), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.Bottom) {
-                    val v = speed
-                    val col = when { v == null -> VSoft; v > 100 -> Color(0xFFFF4D4D); v > 60 -> Color(0xFFFF9F43); else -> VAccent }
-                    Text(v?.toString() ?: "—", color = col, fontSize = 30.sp, fontWeight = FontWeight.Bold)
-                    Spacer(Modifier.width(6.dp))
-                    Text("km/h", color = VSoft, fontSize = 12.sp, modifier = Modifier.padding(bottom = 4.dp))
-                }
-                Spacer(Modifier.width(12.dp))
-                Row(Modifier.weight(0.43f), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
-                    Text("À VENIR", color = VSoft, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                    Spacer(Modifier.width(8.dp))
-                    Text(next?.title ?: "-", color = VText, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-                    if (next != null) {
+                val next = player.queue.getOrNull(player.currentIndex + 1)
+                    ?: if (player.repeatMode == Player.REPEAT_MODE_ALL) player.queue.firstOrNull() else null
+                Row(
+                    Modifier.fillMaxWidth().padding(top = 8.dp).height(56.dp).npPanel(p, 18.dp).padding(horizontal = 18.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Row(Modifier.weight(0.33f), verticalAlignment = Alignment.Bottom) {
+                        Text(clock.substringBefore('|'), color = p.text, fontSize = 30.sp, fontWeight = FontWeight.ExtraBold)
+                        Spacer(Modifier.width(10.dp))
+                        Text(clock.substringAfter('|', ""), color = p.soft, fontSize = 12.sp, modifier = Modifier.padding(bottom = 5.dp), maxLines = 1)
+                    }
+                    Box(Modifier.width(1.dp).height(30.dp).background(p.line))
+                    Row(Modifier.weight(0.23f), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.Bottom) {
+                        val v = speed
+                        val col = when { v == null -> p.text; v > 100 -> Color(0xFFFF4D4D); v > 60 -> Color(0xFFFF9F43); else -> p.accent }
+                        Text(v?.toString() ?: "—", color = col, fontSize = 28.sp, fontWeight = FontWeight.Bold)
                         Spacer(Modifier.width(8.dp))
-                        Artwork(next.uri, Modifier.size(34.dp), corner = 6.dp)
+                        Text("km/h", color = p.text, fontSize = 18.sp, modifier = Modifier.padding(bottom = 3.dp))
+                    }
+                    Box(Modifier.width(1.dp).height(30.dp).background(p.line))
+                    Row(Modifier.weight(0.44f).padding(start = 14.dp), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+                        Text("À VENIR :", color = p.text, fontSize = 15.sp)
+                        Spacer(Modifier.width(8.dp))
+                        Text(next?.title ?: "-", color = p.text, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                        if (next != null) {
+                            Spacer(Modifier.width(10.dp))
+                            Artwork(next.uri, Modifier.size(40.dp), corner = 9.dp)
+                        }
                     }
                 }
-            }
             }
         }
     }
-    if (showQueue) QueueSheet(player) { showQueue = false }
     if (showLyrics && track != null) LyricsDialog(track, player) { showLyrics = false }
+}
+
+/** File d'attente : en-tête avec compteur, vignettes, menu par titre, titre en cours en dégradé lumineux. */
+@Composable
+private fun NpQueue(player: PlayerConnection, p: NP, onFold: () -> Unit, modifier: Modifier) {
+    var saving by remember { mutableStateOf(false) }
+    val listState = rememberLazyListState()
+    LaunchedEffect(player.currentIndex) {
+        if (player.currentIndex in player.queue.indices) listState.animateScrollToItem((player.currentIndex - 1).coerceAtLeast(0))
+    }
+    Column(modifier.npPanel(p, 24.dp).padding(horizontal = 8.dp, vertical = 6.dp)) {
+        Row(Modifier.fillMaxWidth().padding(bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(48.dp).clip(CircleShape).clickable(onClick = onFold), contentAlignment = Alignment.Center) {
+                Icon(Icons.Rounded.KeyboardArrowDown, "Replier", Modifier.size(32.dp), tint = p.text)
+            }
+            Text("File d'attente", color = p.text, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+            Spacer(Modifier.width(8.dp))
+            Text(
+                if (player.queue.isEmpty()) "(0)" else "(${player.currentIndex + 1} / ${player.queue.size})",
+                color = p.text, fontSize = 19.sp, maxLines = 1, modifier = Modifier.weight(1f),
+            )
+            Box(Modifier.size(44.dp).clip(CircleShape).clickable(enabled = player.queue.isNotEmpty()) { saving = true }, contentAlignment = Alignment.Center) {
+                Icon(Icons.AutoMirrored.Rounded.PlaylistAdd, "Enregistrer la file comme liste", Modifier.size(26.dp), tint = p.light)
+            }
+        }
+        LazyColumn(state = listState, modifier = Modifier.fillMaxWidth().weight(1f)) {
+            itemsIndexed(player.queue) { index, entry ->
+                val current = index == player.currentIndex
+                var menu by remember { mutableStateOf(false) }
+                val shape = RoundedCornerShape(16.dp)
+                Row(
+                    Modifier.fillMaxWidth().padding(vertical = 2.dp)
+                        .then(if (current) Modifier.shadow(8.dp, shape, ambientColor = p.glow, spotColor = p.glow) else Modifier)
+                        .clip(shape)
+                        .then(if (current) Modifier.background(Brush.horizontalGradient(listOf(p.selA, p.selB, p.selA))).border(1.5.dp, p.light, shape) else Modifier)
+                        .clickable { player.jumpTo(index) }
+                        .padding(start = 8.dp, top = 6.dp, bottom = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(
+                        Modifier.size(58.dp).clip(RoundedCornerShape(12.dp))
+                            .background(Brush.linearGradient(listOf(p.tile1, p.tile2))).border(1.dp, p.glow, RoundedCornerShape(12.dp)),
+                    ) { Artwork(entry.uri, Modifier.fillMaxSize(), sizePx = 160, corner = 12.dp) }
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(entry.title, maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 17.sp,
+                            color = if (current) Color.White else p.text, fontWeight = FontWeight.SemiBold)
+                        Text(entry.subtitle, maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 14.sp,
+                            color = if (current) Color.White else p.soft)
+                    }
+                    Box {
+                        Box(Modifier.size(48.dp).clip(CircleShape).clickable { menu = true }, contentAlignment = Alignment.Center) {
+                            Icon(Icons.Rounded.MoreVert, "Options", Modifier.size(26.dp), tint = if (current) Color.White else p.text)
+                        }
+                        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                            DropdownMenuItem(text = { Text("Monter") }, leadingIcon = { Icon(Icons.Rounded.KeyboardArrowUp, null) },
+                                enabled = index > 0, onClick = { menu = false; player.moveInQueue(index, index - 1) })
+                            DropdownMenuItem(text = { Text("Descendre") }, leadingIcon = { Icon(Icons.Rounded.KeyboardArrowDown, null) },
+                                enabled = index < player.queue.lastIndex, onClick = { menu = false; player.moveInQueue(index, index + 1) })
+                            DropdownMenuItem(text = { Text("Retirer de la file") }, leadingIcon = { Icon(Icons.Rounded.Close, null) },
+                                onClick = { menu = false; player.removeFromQueue(index) })
+                        }
+                    }
+                }
+            }
+        }
+    }
+    if (saving) {
+        NameDialog("Enregistrer la file comme liste", "", onDismiss = { saving = false }) { name ->
+            PlaylistRepository.create(name, PlaylistKind.AUDIO, player.queue.mapNotNull { it.mediaId.toLongOrNull() })
+            saving = false
+        }
+    }
+}
+
+@Composable
+private fun NpPill(icon: ImageVector, label: String, p: NP, enabled: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(50)
+    Row(
+        modifier.height(52.dp)
+            .shadow(6.dp, shape, ambientColor = p.glow, spotColor = p.glow)
+            .clip(shape)
+            .background(Brush.verticalGradient(listOf(p.pill1, p.pill2)))
+            .border(1.5.dp, p.glow, shape)
+            .clickable(enabled = enabled, onClick = onClick),
+        horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(icon, null, Modifier.size(26.dp), tint = if (enabled) p.text else p.soft)
+        Spacer(Modifier.width(10.dp))
+        Text(label, color = if (enabled) p.text else p.soft, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+    }
 }
 
 @Composable
 private fun VIcon(
     icon: ImageVector, description: String, onClick: () -> Unit,
-    tint: Color = VText, size: androidx.compose.ui.unit.Dp = 48.dp, iconSize: androidx.compose.ui.unit.Dp = 22.dp,
+    tint: Color, size: androidx.compose.ui.unit.Dp = 48.dp, iconSize: androidx.compose.ui.unit.Dp = 22.dp,
 ) {
     Box(Modifier.size(size).clip(CircleShape).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
         Icon(icon, description, Modifier.size(iconSize), tint = tint)
     }
 }
 
+/** Barre de progression fine en dégradé bleu, curseur lumineux, large zone tactile. */
 @Composable
-private fun VTextButton(icon: ImageVector, label: String, enabled: Boolean = true, onClick: () -> Unit) {
-    Row(
-        Modifier.heightIn(min = 48.dp).clip(CircleShape).clickable(enabled = enabled, onClick = onClick).padding(horizontal = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(icon, null, Modifier.size(20.dp), tint = if (enabled) VText else VSoft)
-        Spacer(Modifier.width(8.dp))
-        Text(label, color = if (enabled) VText else VSoft, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-    }
-}
-
-/** Fine ligne de progression avec petit curseur bleu (comme sur la photo). */
-@Composable
-private fun VinylSeekBar(fraction: Float, onSeeking: (Float) -> Unit, onSeekDone: () -> Unit, modifier: Modifier) {
+private fun VinylSeekBar(fraction: Float, p: NP, onSeeking: (Float) -> Unit, onSeekDone: () -> Unit, modifier: Modifier) {
     var active by remember { mutableStateOf(false) }
     val seeking by rememberUpdatedState(onSeeking)
     val done by rememberUpdatedState(onSeekDone)
     Canvas(
-        modifier.height(36.dp)
+        modifier.height(40.dp)
             .pointerInput(Unit) { detectTapGestures(onTap = { o -> seeking((o.x / size.width).coerceIn(0f, 1f)); done() }) }
             .pointerInput(Unit) {
                 detectHorizontalDragGestures(
@@ -294,11 +439,12 @@ private fun VinylSeekBar(fraction: Float, onSeeking: (Float) -> Unit, onSeekDone
                 ) { c, _ -> c.consume(); seeking((c.position.x / size.width).coerceIn(0f, 1f)) }
             }
     ) {
-        val r = (if (active) 10.dp else 7.dp).toPx()
+        val r = (if (active) 12.dp else 9.dp).toPx()
         val y = size.height / 2
         val x = r + (size.width - 2 * r) * fraction
-        drawLine(VLine, Offset(r, y), Offset(size.width - r, y), 2.dp.toPx(), StrokeCap.Round)
-        drawLine(VAccent, Offset(r, y), Offset(x, y), 2.dp.toPx(), StrokeCap.Round)
-        drawCircle(VAccent, r, Offset(x, y))
+        drawLine(p.line.copy(alpha = 0.6f), Offset(r, y), Offset(size.width - r, y), 4.dp.toPx(), StrokeCap.Round)
+        drawLine(Brush.horizontalGradient(listOf(Color(0xFF1E5AD0), p.light), startX = r, endX = x.coerceAtLeast(r + 1f)), Offset(r, y), Offset(x, y), 4.dp.toPx(), StrokeCap.Round)
+        drawCircle(p.glow.copy(alpha = 0.35f), r * 1.7f, Offset(x, y))
+        drawCircle(Brush.radialGradient(listOf(Color(0xFF8FCBFF), p.glow), center = Offset(x - r * 0.3f, y - r * 0.3f), radius = r * 1.4f), r, Offset(x, y))
     }
 }
