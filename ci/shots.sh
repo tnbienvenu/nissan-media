@@ -33,10 +33,10 @@ PY
 adb shell am force-stop $PKG; setmode NUIT
 adb shell am start -n $PKG/.MainActivity; sleep 12
 adb exec-out screencap -p > shots/01_demarrage_bibliotheque.png
-tap_text "01"; sleep 5
+tap_text "01"; sleep 4
+adb shell input tap 560 525; sleep 4
 adb exec-out screencap -p > shots/02_lecteur_nuit.png
 adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb pull /sdcard/ui.xml shots/ui_lecteur.xml >/dev/null 2>&1
-adb shell input keyevent KEYCODE_BACK; sleep 1
 adb shell am force-stop $PKG; setmode JOUR
 adb shell am start -n $PKG/.MainActivity; sleep 12
 adb exec-out screencap -p > shots/03_redemarrage_jour.png
