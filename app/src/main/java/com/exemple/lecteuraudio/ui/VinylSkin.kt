@@ -83,6 +83,17 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.material.icons.outlined.Equalizer
+import androidx.compose.material.icons.outlined.FavoriteBorder
+import androidx.compose.material.icons.outlined.GraphicEq
+import androidx.compose.material.icons.outlined.Repeat
+import androidx.compose.material.icons.outlined.RepeatOne
+import androidx.compose.material.icons.outlined.Shuffle
+import androidx.compose.material.icons.outlined.Speed
+import androidx.compose.material.icons.sharp.Pause
+import androidx.compose.material.icons.sharp.PlayArrow
+import androidx.compose.material.icons.sharp.SkipNext
+import androidx.compose.material.icons.sharp.SkipPrevious
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -115,10 +126,9 @@ private class NP(val night: Boolean) {
 private fun Modifier.npPanel(p: NP, radius: androidx.compose.ui.unit.Dp = 22.dp): Modifier {
     val shape = RoundedCornerShape(radius)
     return this
-        .shadow(8.dp, shape, ambientColor = p.glow, spotColor = p.glow)
         .clip(shape)
         .background(Brush.verticalGradient(listOf(p.panelTop, p.panelBottom)))
-        .border(1.5.dp, Brush.verticalGradient(listOf(p.line, p.glow)), shape)
+        .border(1.dp, Brush.verticalGradient(listOf(p.glow.copy(alpha = 0.9f), p.line)), shape)
 }
 
 /**
@@ -189,9 +199,8 @@ fun VinylNowPlaying(
                     Column(Modifier.weight(0.23f).fillMaxHeight()) {
                         Box(
                             Modifier.fillMaxWidth().weight(if (showSpectrum) 0.52f else 1f)
-                                .shadow(8.dp, RoundedCornerShape(26.dp), ambientColor = p.glow, spotColor = p.glow)
-                                .border(2.dp, p.glow, RoundedCornerShape(26.dp)).padding(5.dp)
-                                .border(1.dp, p.line, RoundedCornerShape(22.dp)).padding(3.dp).clip(RoundedCornerShape(20.dp)),
+                                .border(1.5.dp, p.glow, RoundedCornerShape(26.dp)).padding(4.dp)
+                                .border(0.5.dp, p.line, RoundedCornerShape(22.dp)).padding(2.dp).clip(RoundedCornerShape(20.dp)),
                         ) { spectrumArtwork(Modifier.fillMaxSize()) }
                         if (showSpectrum) {
                             Spacer(Modifier.height(8.dp))
@@ -220,7 +229,7 @@ fun VinylNowPlaying(
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                 Text(
                                     (player.metadata.title?.toString() ?: "Aucune piste").uppercase(), color = p.text,
-                                    fontSize = 26.sp, fontWeight = FontWeight.ExtraBold, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
+                                    fontSize = 26.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
                                 )
                                 Text(
                                     (player.metadata.artist?.toString()?.takeIf { it.isNotBlank() } ?: "Inconnu").uppercase(), color = p.text,
@@ -229,16 +238,16 @@ fun VinylNowPlaying(
                             }
                             // six commandes secondaires, sans encadré
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
-                                VIcon(Icons.Rounded.Equalizer, "Égaliseur", onOpenEqualizer, tint = p.text, iconSize = 32.dp)
+                                VIcon(Icons.Outlined.Equalizer, "Égaliseur", onOpenEqualizer, tint = p.text, iconSize = 32.dp)
                                 Box(
                                     Modifier.size(48.dp).clip(CircleShape)
                                         .background(if (showSpectrum) Brush.radialGradient(listOf(p.selB, p.selA.copy(alpha = 0.3f))) else Brush.radialGradient(listOf(Color.Transparent, Color.Transparent)))
                                         .clickable(onClick = onToggleSpectrum),
                                     contentAlignment = Alignment.Center,
-                                ) { Icon(Icons.Rounded.GraphicEq, "Visualiseur", Modifier.size(32.dp), tint = if (showSpectrum) p.light else p.text) }
-                                VIcon(Icons.Rounded.Speed, "Tempo et son", onOpenEqualizer, tint = p.text, iconSize = 32.dp)
+                                ) { Icon(Icons.Outlined.GraphicEq, "Visualiseur", Modifier.size(32.dp), tint = if (showSpectrum) p.light else p.text) }
+                                VIcon(Icons.Outlined.Speed, "Tempo et son", onOpenEqualizer, tint = p.text, iconSize = 32.dp)
                                 VIcon(
-                                    if (favorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder, "Favori",
+                                    if (favorite) Icons.Rounded.Favorite else Icons.Outlined.FavoriteBorder, "Favori",
                                     { PlayStats.toggleFavorite(player.currentMediaId) }, tint = if (favorite) p.light else p.text, iconSize = 32.dp,
                                 )
                                 Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) { coverMenu() }
@@ -260,23 +269,23 @@ fun VinylNowPlaying(
                                 )
                             }
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                                VIcon(Icons.Rounded.Shuffle, "Aléatoire", player::toggleShuffle, tint = if (player.shuffle) p.light else p.text, size = 52.dp, iconSize = 36.dp)
-                                VIcon(Icons.Rounded.SkipPrevious, "Précédent", player::previous, tint = p.text, size = 56.dp, iconSize = 44.dp)
+                                VIcon(Icons.Outlined.Shuffle, "Aléatoire", player::toggleShuffle, tint = if (player.shuffle) p.light else p.text, size = 52.dp, iconSize = 36.dp)
+                                VIcon(Icons.Sharp.SkipPrevious, "Précédent", player::previous, tint = p.text, size = 56.dp, iconSize = 44.dp)
                                 Box(
                                     Modifier.size(84.dp)
-                                        .drawBehind { drawCircle(Brush.radialGradient(listOf(p.glow.copy(alpha = 0.55f), Color.Transparent)), radius = size.minDimension * 0.78f) }
+                                        .drawBehind { drawCircle(Brush.radialGradient(listOf(p.glow.copy(alpha = 0.30f), Color.Transparent)), radius = size.minDimension * 0.75f) }
                                         .clip(CircleShape)
                                         
                                         .background(Brush.radialGradient(listOf(p.selB, if (p.night) p.bg else p.selA)))
-                                        .border(3.dp, p.glow, CircleShape)
+                                        .border(2.dp, p.glow, CircleShape)
                                         .clickable(onClick = player::togglePlay),
                                     contentAlignment = Alignment.Center,
                                 ) {
-                                    Icon(if (player.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, "Lecture / Pause", Modifier.size(52.dp), tint = Color.White)
+                                    Icon(if (player.isPlaying) Icons.Sharp.Pause else Icons.Sharp.PlayArrow, "Lecture / Pause", Modifier.size(48.dp), tint = Color.White)
                                 }
-                                VIcon(Icons.Rounded.SkipNext, "Suivant", player::next, tint = p.text, size = 56.dp, iconSize = 44.dp)
+                                VIcon(Icons.Sharp.SkipNext, "Suivant", player::next, tint = p.text, size = 56.dp, iconSize = 44.dp)
                                 VIcon(
-                                    if (player.repeatMode == Player.REPEAT_MODE_ONE) Icons.Rounded.RepeatOne else Icons.Rounded.Repeat, "Répéter", player::cycleRepeat,
+                                    if (player.repeatMode == Player.REPEAT_MODE_ONE) Icons.Outlined.RepeatOne else Icons.Outlined.Repeat, "Répéter", player::cycleRepeat,
                                     tint = if (player.repeatMode != Player.REPEAT_MODE_OFF) p.light else p.text, size = 52.dp, iconSize = 36.dp,
                                 )
                             }
@@ -362,16 +371,15 @@ private fun NpQueue(player: PlayerConnection, p: NP, onFold: () -> Unit, modifie
                 val shape = RoundedCornerShape(16.dp)
                 Row(
                     Modifier.fillMaxWidth().padding(vertical = 2.dp)
-                        .then(if (current) Modifier.shadow(8.dp, shape, ambientColor = p.glow, spotColor = p.glow) else Modifier)
-                        .clip(shape)
-                        .then(if (current) Modifier.background(Brush.horizontalGradient(listOf(p.selA, p.selB, p.selA))).border(1.5.dp, p.light, shape) else Modifier)
+                                                .clip(shape)
+                        .then(if (current) Modifier.background(Brush.horizontalGradient(listOf(p.selA, p.selB, p.selA))).border(1.dp, p.light, shape) else Modifier)
                         .clickable { player.jumpTo(index) }
                         .padding(start = 8.dp, top = 6.dp, bottom = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Box(
                         Modifier.size(58.dp).clip(RoundedCornerShape(12.dp))
-                            .background(Brush.linearGradient(listOf(p.tile1, p.tile2))).border(1.dp, p.glow, RoundedCornerShape(12.dp)),
+                            .background(Brush.linearGradient(listOf(p.tile1, p.tile2))).border(0.8.dp, p.glow, RoundedCornerShape(12.dp)),
                     ) { Artwork(entry.uri, Modifier.fillMaxSize(), sizePx = 160, corner = 12.dp) }
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
@@ -410,10 +418,9 @@ private fun NpPill(icon: ImageVector, label: String, p: NP, enabled: Boolean, mo
     val shape = RoundedCornerShape(50)
     Row(
         modifier.height(52.dp)
-            .shadow(6.dp, shape, ambientColor = p.glow, spotColor = p.glow)
-            .clip(shape)
+                        .clip(shape)
             .background(Brush.verticalGradient(listOf(p.pill1, p.pill2)))
-            .border(1.5.dp, p.glow, shape)
+            .border(1.dp, p.glow, shape)
             .clickable(enabled = enabled, onClick = onClick),
         horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -453,8 +460,8 @@ private fun VinylSeekBar(fraction: Float, p: NP, onSeeking: (Float) -> Unit, onS
         val r = (if (active) 12.dp else 9.dp).toPx()
         val y = size.height / 2
         val x = r + (size.width - 2 * r) * fraction
-        drawLine(p.line.copy(alpha = 0.6f), Offset(r, y), Offset(size.width - r, y), 4.dp.toPx(), StrokeCap.Round)
-        drawLine(Brush.horizontalGradient(listOf(Color(0xFF1E5AD0), p.light), startX = r, endX = x.coerceAtLeast(r + 1f)), Offset(r, y), Offset(x, y), 4.dp.toPx(), StrokeCap.Round)
+        drawLine(p.line.copy(alpha = 0.6f), Offset(r, y), Offset(size.width - r, y), 3.dp.toPx(), StrokeCap.Round)
+        drawLine(Brush.horizontalGradient(listOf(Color(0xFF1E5AD0), p.light), startX = r, endX = x.coerceAtLeast(r + 1f)), Offset(r, y), Offset(x, y), 3.dp.toPx(), StrokeCap.Round)
         drawCircle(p.glow.copy(alpha = 0.35f), r * 1.7f, Offset(x, y))
         drawCircle(Brush.radialGradient(listOf(Color(0xFF8FCBFF), p.glow), center = Offset(x - r * 0.3f, y - r * 0.3f), radius = r * 1.4f), r, Offset(x, y))
     }
