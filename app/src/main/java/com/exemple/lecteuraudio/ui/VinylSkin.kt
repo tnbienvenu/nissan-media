@@ -82,6 +82,8 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -155,7 +157,13 @@ fun VinylNowPlaying(
     val p = NP(night)
 
     CompositionLocalProvider(LocalContentColor provides p.text) {
-        Box(Modifier.fillMaxSize().background(p.bg)) {
+        BoxWithConstraints(Modifier.fillMaxSize().background(p.bg)) {
+          // Écran de voiture : la hauteur utile en dp est plus faible que prévu (barre système, densité élevée).
+          // On réduit alors toute la mise en page proportionnellement au lieu d'écraser les boutons.
+          val fit = (maxHeight.value / 480f).coerceIn(0.55f, 1f)
+          val dn = LocalDensity.current
+          CompositionLocalProvider(LocalDensity provides Density(dn.density * fit, dn.fontScale)) {
+          Box(Modifier.fillMaxSize()) {
             // courbes lumineuses du bandeau supérieur
             Canvas(Modifier.fillMaxWidth().height(46.dp)) {
                 val w = size.width; val h = size.height
@@ -317,6 +325,8 @@ fun VinylNowPlaying(
                     }
                 }
             }
+          }
+          }
         }
     }
     if (showLyrics && track != null) LyricsDialog(track, player) { showLyrics = false }

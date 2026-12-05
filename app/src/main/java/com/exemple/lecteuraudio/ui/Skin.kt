@@ -23,7 +23,7 @@ object SkinSettings {
     enum class Skin(val label: String) { BLUE_SILVER("Blue Silver Glass"), VINYL("Bleu nuit"), VERRE("Verre sombre"), FLAT("Flat design") }
     enum class Mode(val label: String) { JOUR("Jour"), NUIT("Nuit"), AUTO("Auto") }
 
-    data class State(val skin: Skin = Skin.VINYL, val mode: Mode = Mode.AUTO)
+    data class State(val skin: Skin = Skin.VINYL, val mode: Mode = Mode.NUIT)
 
     private var prefs: SharedPreferences? = null
     private val _state = MutableStateFlow(State())
@@ -35,7 +35,7 @@ object SkinSettings {
         prefs = p
         _state.value = State(
             runCatching { Skin.valueOf(p.getString("skin3", Skin.VINYL.name)!!) }.getOrDefault(Skin.VINYL),
-            runCatching { Mode.valueOf(p.getString("mode", Mode.AUTO.name)!!) }.getOrDefault(Mode.AUTO),
+            runCatching { Mode.valueOf(p.getString("mode", Mode.NUIT.name)!!) }.getOrDefault(Mode.NUIT),
         )
     }
 

@@ -51,6 +51,11 @@ adb shell am force-stop $PKG; setmode JOUR
 adb shell am start -n $PKG/.MainActivity; sleep 12
 ensure_landscape
 adb exec-out screencap -p > shots/03_redemarrage_jour.png
+adb shell wm density 260
+adb shell am force-stop $PKG; setmode NUIT
+adb shell am start -n $PKG/.MainActivity; sleep 12
+ensure_landscape
+adb exec-out screencap -p > shots/04_ecran_voiture_nuit.png
 adb logcat -d -s AndroidRuntime:E > shots/crash.txt || true
 [ -s shots/crash.txt ] || rm -f shots/crash.txt
 adb shell dumpsys media.audio_flinger >/dev/null 2>&1
