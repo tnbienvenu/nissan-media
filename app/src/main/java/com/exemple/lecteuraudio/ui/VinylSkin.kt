@@ -212,26 +212,26 @@ fun VinylNowPlaying(
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                 Text(
                                     (player.metadata.title?.toString() ?: "Aucune piste").uppercase(), color = p.text,
-                                    fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
+                                    fontSize = 26.sp, fontWeight = FontWeight.ExtraBold, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
                                 )
                                 Text(
                                     (player.metadata.artist?.toString()?.takeIf { it.isNotBlank() } ?: "Inconnu").uppercase(), color = p.text,
-                                    fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                    fontSize = 17.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
                                 )
                             }
                             // six commandes secondaires, sans encadré
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
-                                VIcon(Icons.Rounded.Equalizer, "Égaliseur", onOpenEqualizer, tint = p.text, iconSize = 28.dp)
+                                VIcon(Icons.Rounded.Equalizer, "Égaliseur", onOpenEqualizer, tint = p.text, iconSize = 32.dp)
                                 Box(
                                     Modifier.size(48.dp).clip(CircleShape)
                                         .background(if (showSpectrum) Brush.radialGradient(listOf(p.selB, p.selA.copy(alpha = 0.3f))) else Brush.radialGradient(listOf(Color.Transparent, Color.Transparent)))
                                         .clickable(onClick = onToggleSpectrum),
                                     contentAlignment = Alignment.Center,
-                                ) { Icon(Icons.Rounded.GraphicEq, "Visualiseur", Modifier.size(28.dp), tint = if (showSpectrum) p.light else p.text) }
-                                VIcon(Icons.Rounded.Speed, "Tempo et son", onOpenEqualizer, tint = p.text, iconSize = 28.dp)
+                                ) { Icon(Icons.Rounded.GraphicEq, "Visualiseur", Modifier.size(32.dp), tint = if (showSpectrum) p.light else p.text) }
+                                VIcon(Icons.Rounded.Speed, "Tempo et son", onOpenEqualizer, tint = p.text, iconSize = 32.dp)
                                 VIcon(
                                     if (favorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder, "Favori",
-                                    { PlayStats.toggleFavorite(player.currentMediaId) }, tint = if (favorite) p.light else p.text, iconSize = 28.dp,
+                                    { PlayStats.toggleFavorite(player.currentMediaId) }, tint = if (favorite) p.light else p.text, iconSize = 32.dp,
                                 )
                                 Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) { coverMenu() }
                                 Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
@@ -258,7 +258,8 @@ fun VinylNowPlaying(
                                     Modifier.size(84.dp)
                                         .drawBehind { drawCircle(Brush.radialGradient(listOf(p.glow.copy(alpha = 0.55f), Color.Transparent)), radius = size.minDimension * 0.78f) }
                                         .clip(CircleShape)
-                                        .background(Brush.radialGradient(listOf(p.selB, p.bg)))
+                                        
+                                        .background(Brush.radialGradient(listOf(p.selB, if (p.night) p.bg else p.selA)))
                                         .border(3.dp, p.glow, CircleShape)
                                         .clickable(onClick = player::togglePlay),
                                     contentAlignment = Alignment.Center,
