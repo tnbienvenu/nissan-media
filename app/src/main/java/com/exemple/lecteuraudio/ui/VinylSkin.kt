@@ -174,23 +174,7 @@ fun VinylNowPlaying(
           val dn = LocalDensity.current
           CompositionLocalProvider(LocalDensity provides Density(dn.density * fit, dn.fontScale)) {
           Box(Modifier.fillMaxSize()) {
-            // courbes lumineuses du bandeau supérieur
-            Canvas(Modifier.fillMaxWidth().height(46.dp)) {
-                val w = size.width; val h = size.height
-                val brush = Brush.horizontalGradient(listOf(Color.Transparent, p.glow, p.light, p.glow, Color.Transparent))
-                val path = Path().apply {
-                    moveTo(w * 0.04f, h * 0.35f)
-                    cubicTo(w * 0.22f, h * 0.2f, w * 0.34f, h * 0.7f, w * 0.44f, h * 0.95f)
-                    lineTo(w * 0.56f, h * 0.95f)
-                    cubicTo(w * 0.66f, h * 0.7f, w * 0.78f, h * 0.2f, w * 0.96f, h * 0.35f)
-                }
-                drawPath(path, brush, style = Stroke(5.dp.toPx(), cap = StrokeCap.Round), alpha = 0.25f)
-                drawPath(path, brush, style = Stroke(1.6.dp.toPx(), cap = StrokeCap.Round))
-            }
-            Box(Modifier.align(Alignment.TopCenter).padding(top = 2.dp).size(34.dp).border(2.dp, p.text, CircleShape), contentAlignment = Alignment.Center) {
-                Text("MÉDIA", color = p.text, fontSize = 7.sp, fontWeight = FontWeight.Bold)
-            }
-            Column(Modifier.fillMaxSize().padding(start = 12.dp, end = 12.dp, top = 46.dp, bottom = 8.dp)) {
+            Column(Modifier.fillMaxSize().padding(start = 12.dp, end = 12.dp, top = 10.dp, bottom = 8.dp)) {
                 Row(Modifier.weight(1f).fillMaxWidth()) {
                     // ───────── File d'attente ─────────
                     NpQueue(player, p, onBack, Modifier.weight(0.33f).fillMaxHeight())
@@ -318,9 +302,9 @@ fun VinylNowPlaying(
                     Row(Modifier.weight(0.23f), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.Bottom) {
                         val v = speed
                         val col = when { v == null -> p.text; v > 100 -> Color(0xFFFF4D4D); v > 60 -> Color(0xFFFF9F43); else -> p.accent }
-                        Text(v?.toString() ?: "—", color = col, fontSize = 28.sp, fontWeight = FontWeight.Bold)
-                        Spacer(Modifier.width(8.dp))
-                        Text("km/h", color = p.text, fontSize = 18.sp, modifier = Modifier.padding(bottom = 3.dp))
+                        Text(v?.toString() ?: "—", color = col, fontSize = 30.sp, fontWeight = FontWeight.ExtraBold)
+                        Spacer(Modifier.width(10.dp))
+                        Text("km/h", color = p.text, fontSize = 30.sp, fontWeight = FontWeight.ExtraBold)
                     }
                     Box(Modifier.width(1.dp).height(30.dp).background(p.line))
                     Row(Modifier.weight(0.44f).padding(start = 14.dp), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
