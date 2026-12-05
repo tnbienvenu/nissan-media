@@ -16,7 +16,7 @@ object ReleaseNotes {
     private val raw = listOf(
         ReleaseNote(
             CURRENT, "04/12/2026", listOf(
-                "Skin Disque vinyle (maintenant par défaut) : la platine est remplacée par un cadre analyseur de spectre, de même hauteur que la file d'attente, avec la pochette agrandie au-dessus des barres (transparence 30 %).",
+                "Nouveau lecteur paysage « bleu nuit » (skin par défaut, mode jour et nuit) : file d'attente à gauche, pochette et spectre au centre, commandes agrandies à droite, boutons PAROLES et VIDÉO.",
                 "Bandeau du bas : heure, date, vitesse du véhicule (GPS du boîtier : bleu jusqu'à 60 km/h, orange de 61 à 100, rouge au-delà) et « À venir » avec la pochette du titre suivant.",
                 "Textes du lecteur et de la file d'attente réduits ; la vitesse demande l'autorisation de localisation une seule fois, rien n'est enregistré.",
                 "Au démarrage : écran lecteur avec la dernière piste chargée, en pause, à sa position.",
