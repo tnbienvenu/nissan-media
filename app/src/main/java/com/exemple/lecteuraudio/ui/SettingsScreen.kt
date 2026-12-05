@@ -196,7 +196,7 @@ fun SettingsScreen(tracks: List<Track>, onBack: () -> Unit) {
                 )
             }
         }
-        if (skinState.skin == com.exemple.lecteuraudio.ui.SkinSettings.Skin.BLUE_SILVER || skinState.skin == com.exemple.lecteuraudio.ui.SkinSettings.Skin.FLAT) {
+        if (skinState.skin == com.exemple.lecteuraudio.ui.SkinSettings.Skin.BLUE_SILVER || skinState.skin == com.exemple.lecteuraudio.ui.SkinSettings.Skin.FLAT || skinState.skin == com.exemple.lecteuraudio.ui.SkinSettings.Skin.VINYL) {
             Text("Jour, nuit ou automatique (nuit de 19 h à 7 h).",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(vertical = 6.dp)) {
