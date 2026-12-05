@@ -4,7 +4,8 @@ mkdir -p shots
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 adb shell mkdir -p /sdcard/Music/Test
 adb push media/. /sdcard/Music/Test/
-for f in media/*.mp3; do adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d "file:///sdcard/Music/Test/$(basename $f)" >/dev/null; done
+adb shell content call --uri content://media/ --method scan_volume --arg external_primary
+sleep 8
 for p in READ_MEDIA_AUDIO READ_MEDIA_VIDEO POST_NOTIFICATIONS ACCESS_FINE_LOCATION; do adb shell pm grant $PKG android.permission.$p; done
 adb shell wm size 1280x600; adb shell wm density 200
 adb shell settings put system accelerometer_rotation 0; adb shell settings put system user_rotation 1
@@ -40,3 +41,5 @@ adb shell am force-stop $PKG; setmode JOUR
 adb shell am start -n $PKG/.MainActivity; sleep 12
 adb exec-out screencap -p > shots/03_redemarrage_jour.png
 adb logcat -d -s AndroidRuntime:E > shots/crash.txt || true
+[ -s shots/crash.txt ] || rm -f shots/crash.txt
+adb shell dumpsys media.audio_flinger >/dev/null 2>&1
