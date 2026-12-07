@@ -294,7 +294,7 @@ fun VinylNowPlaying(
                 val next = player.queue.getOrNull(player.currentIndex + 1)
                     ?: if (player.repeatMode == Player.REPEAT_MODE_ALL) player.queue.firstOrNull() else null
                 Row(
-                    Modifier.fillMaxWidth().padding(top = 8.dp).height(56.dp).npPanel(p, 18.dp).padding(horizontal = 18.dp),
+                    Modifier.fillMaxWidth().padding(top = 8.dp).height(64.dp).npPanel(p, 18.dp).padding(horizontal = 18.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Row(Modifier.weight(0.33f), verticalAlignment = Alignment.Bottom) {
@@ -306,7 +306,7 @@ fun VinylNowPlaying(
                     Row(Modifier.weight(0.23f), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.Bottom) {
                         val v = speed
                         val col = when { v == null -> p.text; v > 100 -> Color(0xFFFF4D4D); v > 60 -> Color(0xFFFF9F43); else -> p.accent }
-                        Text(v?.toString() ?: "—", color = col, fontSize = 30.sp, fontWeight = FontWeight.ExtraBold)
+                        Text(v?.toString() ?: "—", color = col, fontSize = 42.sp, fontWeight = FontWeight.ExtraBold)
                         Spacer(Modifier.width(10.dp))
                         Text("km/h", color = p.text, fontSize = 15.sp, modifier = Modifier.padding(bottom = 4.dp))
                     }
