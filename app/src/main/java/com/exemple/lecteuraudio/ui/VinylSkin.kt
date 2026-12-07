@@ -83,6 +83,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.material.icons.automirrored.rounded.Undo
 import androidx.compose.material.icons.outlined.Equalizer
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.GraphicEq
@@ -274,8 +275,8 @@ fun VinylNowPlaying(
                                 )
                             }
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                NpPill(Icons.Rounded.Lyrics, "PAROLES", p, track != null, Modifier.weight(1f)) { showLyrics = true }
                                 NpPill(Icons.Rounded.PlayCircle, "VIDÉO", p, true, Modifier.weight(1f)) { HomeNav.pending = Section.VIDEOS; onBack() }
+                                NpPill(Icons.AutoMirrored.Rounded.Undo, "RETOUR", p, true, Modifier.weight(1f)) { onBack() }
                             }
                         }
                     }
