@@ -35,14 +35,14 @@ object SkinSettings {
         prefs = p
         _state.value = State(
             runCatching { Skin.valueOf(p.getString("skin3", Skin.VINYL.name)!!) }.getOrDefault(Skin.VINYL),
-            runCatching { Mode.valueOf(p.getString("mode", Mode.NUIT.name)!!) }.getOrDefault(Mode.NUIT),
+            runCatching { Mode.valueOf(p.getString("mode2", Mode.NUIT.name)!!) }.getOrDefault(Mode.NUIT),
         )
     }
 
     fun update(f: (State) -> State) {
         val s = f(_state.value)
         _state.value = s
-        prefs?.edit()?.putString("skin3", s.skin.name)?.putString("mode", s.mode.name)?.apply()
+        prefs?.edit()?.putString("skin3", s.skin.name)?.putString("mode2", s.mode.name)?.apply()
     }
 
     /** Nuit de 19 h à 7 h (mode Auto). */

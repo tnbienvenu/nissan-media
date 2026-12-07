@@ -19,7 +19,7 @@ ensure_landscape
 sleep 3
 
 setmode() { # JOUR | NUIT
-  adb shell "run-as $PKG sh -c 'mkdir -p shared_prefs; echo \"<?xml version=\\\"1.0\\\" encoding=\\\"utf-8\\\" standalone=\\\"yes\\\" ?><map><string name=\\\"skin3\\\">VINYL</string><string name=\\\"mode\\\">$1</string></map>\" > shared_prefs/theme.xml'"
+  adb shell "run-as $PKG sh -c 'mkdir -p shared_prefs; echo \"<?xml version=\\\"1.0\\\" encoding=\\\"utf-8\\\" standalone=\\\"yes\\\" ?><map><string name=\\\"skin3\\\">VINYL</string><string name=\\\"mode2\\\">$1</string></map>\" > shared_prefs/theme.xml'"
 }
 tap_text() {
   adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
