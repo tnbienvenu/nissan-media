@@ -276,7 +276,7 @@ fun VinylNowPlaying(
                             }
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                 NpPill(Icons.Rounded.PlayCircle, "VIDÉO", p, true, Modifier.weight(1f)) { HomeNav.pending = Section.VIDEOS; onBack() }
-                                NpPill(Icons.AutoMirrored.Rounded.Undo, "RETOUR", p, true, Modifier.weight(1f)) { onBack() }
+                                NpPill(Icons.AutoMirrored.Rounded.Undo, "", p, true, Modifier.weight(1f)) { onBack() }
                             }
                         }
                     }
@@ -409,9 +409,9 @@ private fun NpPill(icon: ImageVector, label: String, p: NP, enabled: Boolean, mo
             .clickable(enabled = enabled, onClick = onClick),
         horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(icon, null, Modifier.size(26.dp), tint = if (enabled) p.text else p.soft)
-        Spacer(Modifier.width(10.dp))
-        Text(label, color = if (enabled) p.text else p.soft, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+        Icon(icon, if (label.isEmpty()) "Retour" else null, Modifier.size(if (label.isEmpty()) 32.dp else 26.dp), tint = if (enabled) p.text else p.soft)
+        if (label.isNotEmpty()) Spacer(Modifier.width(10.dp))
+        if (label.isNotEmpty()) Text(label, color = if (enabled) p.text else p.soft, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
     }
 }
 
