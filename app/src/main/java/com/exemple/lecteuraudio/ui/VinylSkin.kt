@@ -1,8 +1,11 @@
+@file:OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+
 package com.exemple.lecteuraudio.ui
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -297,7 +300,7 @@ fun VinylNowPlaying(
                     Row(Modifier.weight(0.33f), verticalAlignment = Alignment.Bottom) {
                         Text(clock.substringBefore('|'), color = p.text, fontSize = 30.sp, fontWeight = FontWeight.ExtraBold)
                         Spacer(Modifier.width(10.dp))
-                        Text(clock.substringAfter('|', ""), color = p.soft, fontSize = 12.sp, modifier = Modifier.padding(bottom = 5.dp), maxLines = 1)
+                        Text(clock.substringAfter('|', ""), color = p.soft, fontSize = 17.sp, modifier = Modifier.padding(bottom = 4.dp), maxLines = 1)
                     }
                     Box(Modifier.width(1.dp).height(30.dp).background(p.line))
                     Row(Modifier.weight(0.23f), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.Bottom) {
@@ -305,13 +308,14 @@ fun VinylNowPlaying(
                         val col = when { v == null -> p.text; v > 100 -> Color(0xFFFF4D4D); v > 60 -> Color(0xFFFF9F43); else -> p.accent }
                         Text(v?.toString() ?: "—", color = col, fontSize = 30.sp, fontWeight = FontWeight.ExtraBold)
                         Spacer(Modifier.width(10.dp))
-                        Text("km/h", color = p.text, fontSize = 30.sp, fontWeight = FontWeight.ExtraBold)
+                        Text("km/h", color = p.text, fontSize = 15.sp, modifier = Modifier.padding(bottom = 4.dp))
                     }
                     Box(Modifier.width(1.dp).height(30.dp).background(p.line))
-                    Row(Modifier.weight(0.44f).padding(start = 14.dp), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
-                        Text("À VENIR :", color = p.text, fontSize = 15.sp)
+                    Row(Modifier.weight(0.44f).padding(start = 14.dp), horizontalArrangement = Arrangement.Start, verticalAlignment = Alignment.CenterVertically) {
+                        Text("À VENIR :", color = p.text, fontSize = 15.sp, maxLines = 1)
                         Spacer(Modifier.width(8.dp))
-                        Text(next?.title ?: "-", color = p.text, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                        Text(next?.title ?: "-", color = p.text, fontSize = 15.sp, maxLines = 1, softWrap = false,
+                            modifier = Modifier.weight(1f).basicMarquee(iterations = Int.MAX_VALUE, initialDelayMillis = 1500, velocity = 40.dp))
                         if (next != null) {
                             Spacer(Modifier.width(10.dp))
                             Artwork(next.uri, Modifier.size(40.dp), corner = 9.dp)
