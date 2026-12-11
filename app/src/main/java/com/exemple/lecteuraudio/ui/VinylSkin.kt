@@ -110,7 +110,7 @@ import androidx.compose.runtime.withFrameNanos
 
 /** Palette « bleu nuit premium » (nuit) et sa variante de jour : mêmes rôles, mêmes dispositions. */
 private class NP(val night: Boolean) {
-    val bg = if (night) Color(0xFF030711) else Color(0xFFE6F0FA)
+    val bg = if (night) Color(0xFF000000) else Color(0xFFE6F0FA)
     val text = if (night) Color(0xFFF2F5FA) else Color(0xFF0B1B33)
     val soft = if (night) Color(0xFFB5BECC) else Color(0xFF3F5270)
     val line = if (night) Color(0xFF1A4F9A) else Color(0xFF7FA6D6)
