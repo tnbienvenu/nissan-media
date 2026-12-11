@@ -162,6 +162,7 @@ private fun App(player: PlayerConnection, vm: LibraryViewModel = viewModel()) {
     LaunchedEffect(videoGranted) { if (videoGranted) vm.loadVideos() }
     // Au démarrage : écran lecteur avec la dernière piste chargée (en pause), sinon la bibliothèque
     val libTracks by vm.tracks.collectAsStateWithLifecycle()
+    LaunchedEffect(libTracks) { player.library = libTracks }
     LaunchedEffect(player.controller, libTracks) {
         if (StartState.done || player.controller == null || libTracks.isEmpty()) return@LaunchedEffect
         StartState.done = true

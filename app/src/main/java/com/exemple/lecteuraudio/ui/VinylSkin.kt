@@ -258,7 +258,7 @@ fun VinylNowPlaying(
                             }
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                                 VIcon(Icons.Outlined.Shuffle, "Aléatoire", player::toggleShuffle, tint = if (player.shuffle) p.light else p.text, size = 52.dp, iconSize = 36.dp)
-                                VIcon(Icons.Sharp.SkipPrevious, "Précédent", player::previous, tint = p.text, size = 56.dp, iconSize = 44.dp)
+                                VIcon(Icons.Sharp.SkipPrevious, "Précédent", rememberDoubleClick(player::previous, player::previousGroup), tint = p.text, size = 56.dp, iconSize = 44.dp)
                                 Box(
                                     Modifier.size(84.dp)
                                         .drawBehind { drawCircle(Brush.radialGradient(listOf(p.glow.copy(alpha = 0.30f), Color.Transparent)), radius = size.minDimension * 0.75f) }
@@ -271,7 +271,7 @@ fun VinylNowPlaying(
                                 ) {
                                     Icon(if (player.isPlaying) Icons.Sharp.Pause else Icons.Sharp.PlayArrow, "Lecture / Pause", Modifier.size(48.dp), tint = Color.White)
                                 }
-                                VIcon(Icons.Sharp.SkipNext, "Suivant", player::next, tint = p.text, size = 56.dp, iconSize = 44.dp)
+                                VIcon(Icons.Sharp.SkipNext, "Suivant", rememberDoubleClick(player::next, player::nextGroup), tint = p.text, size = 56.dp, iconSize = 44.dp)
                                 VIcon(
                                     if (player.repeatMode == Player.REPEAT_MODE_ONE) Icons.Outlined.RepeatOne else Icons.Outlined.Repeat, "Répéter", player::cycleRepeat,
                                     tint = if (player.repeatMode != Player.REPEAT_MODE_OFF) p.light else p.text, size = 52.dp, iconSize = 36.dp,

@@ -452,12 +452,12 @@ fun BsgNowPlaying(
                         ) {
                             BsgRoundButton(Icons.Rounded.Shuffle, "Aléatoire", player::toggleShuffle, Modifier.fillMaxHeight(0.50f),
                                 tint = if (player.shuffle) p.link else null, iconFraction = 0.50f)
-                            BsgRoundButton(Icons.Rounded.SkipPrevious, "Précédent", player::previous, Modifier.fillMaxHeight(0.56f), iconFraction = 0.52f)
+                            BsgRoundButton(Icons.Rounded.SkipPrevious, "Précédent", rememberDoubleClick(player::previous, player::previousGroup), Modifier.fillMaxHeight(0.56f), iconFraction = 0.52f)
                             BsgRoundButton(
                                 if (player.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, "Lecture / Pause",
                                 player::togglePlay, Modifier.fillMaxHeight(0.74f), primary = true, iconFraction = 0.50f,
                             )
-                            BsgRoundButton(Icons.Rounded.SkipNext, "Suivant", player::next, Modifier.fillMaxHeight(0.56f), iconFraction = 0.52f)
+                            BsgRoundButton(Icons.Rounded.SkipNext, "Suivant", rememberDoubleClick(player::next, player::nextGroup), Modifier.fillMaxHeight(0.56f), iconFraction = 0.52f)
                             BsgRoundButton(
                                 if (player.repeatMode == Player.REPEAT_MODE_ONE) Icons.Rounded.RepeatOne else Icons.Rounded.Repeat,
                                 "Répéter", player::cycleRepeat, Modifier.fillMaxHeight(0.50f),
