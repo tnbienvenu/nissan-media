@@ -192,7 +192,7 @@ fun VinylNowPlaying(
                         ) { spectrumArtwork(Modifier.fillMaxSize()) }
                         if (showSpectrum) {
                             Spacer(Modifier.height(8.dp))
-                            Column(Modifier.fillMaxWidth().weight(0.48f)) {
+                            Column(Modifier.fillMaxWidth().weight(0.48f).clip(RoundedCornerShape(12.dp)).clickable(onClick = onOpenEqualizer)) {
                                 Box(Modifier.fillMaxWidth().weight(1f)) {
                                     SpectrumVisualizer(
                                         isPlaying = player.isPlaying, modifier = Modifier.fillMaxSize(), bars = 24,
