@@ -294,31 +294,31 @@ fun VinylNowPlaying(
                 val next = player.queue.getOrNull(player.currentIndex + 1)
                     ?: if (player.repeatMode == Player.REPEAT_MODE_ALL) player.queue.firstOrNull() else null
                 Row(
-                    Modifier.fillMaxWidth().padding(top = 8.dp).height(64.dp).npPanel(p, 18.dp).padding(horizontal = 18.dp),
+                    Modifier.fillMaxWidth().padding(top = 8.dp).height(76.dp).npPanel(p, 18.dp).padding(horizontal = 18.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Row(Modifier.weight(0.33f), verticalAlignment = Alignment.Bottom) {
                         Text(clock.substringBefore('|'), color = p.text, fontSize = 30.sp, fontWeight = FontWeight.ExtraBold)
                         Spacer(Modifier.width(10.dp))
-                        Text(clock.substringAfter('|', ""), color = p.soft, fontSize = 17.sp, modifier = Modifier.padding(bottom = 4.dp), maxLines = 1)
+                        Text(clock.substringAfter('|', ""), color = p.soft, fontSize = 22.sp, modifier = Modifier.padding(bottom = 4.dp), maxLines = 1)
                     }
                     Box(Modifier.width(1.dp).height(30.dp).background(p.line))
                     Row(Modifier.weight(0.23f), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.Bottom) {
                         val v = speed
                         val col = when { v == null -> p.text; v > 100 -> Color(0xFFFF4D4D); v > 60 -> Color(0xFFFF9F43); else -> p.accent }
-                        Text(v?.toString() ?: "—", color = col, fontSize = 42.sp, fontWeight = FontWeight.ExtraBold)
+                        Text(v?.toString() ?: "—", color = col, fontSize = 54.sp, fontWeight = FontWeight.ExtraBold)
                         Spacer(Modifier.width(10.dp))
                         Text("km/h", color = p.text, fontSize = 15.sp, modifier = Modifier.padding(bottom = 4.dp))
                     }
                     Box(Modifier.width(1.dp).height(30.dp).background(p.line))
                     Row(Modifier.weight(0.44f).padding(start = 14.dp), horizontalArrangement = Arrangement.Start, verticalAlignment = Alignment.CenterVertically) {
-                        Text("À VENIR :", color = p.text, fontSize = 15.sp, maxLines = 1)
+                        Text("À VENIR :", color = p.text, fontSize = 20.sp, maxLines = 1)
                         Spacer(Modifier.width(8.dp))
-                        Text(next?.title ?: "-", color = p.text, fontSize = 15.sp, maxLines = 1, softWrap = false,
+                        Text(next?.title ?: "-", color = p.text, fontSize = 20.sp, maxLines = 1, softWrap = false,
                             modifier = Modifier.weight(1f).basicMarquee(iterations = Int.MAX_VALUE, initialDelayMillis = 1500, velocity = 40.dp))
                         if (next != null) {
                             Spacer(Modifier.width(10.dp))
-                            Artwork(next.uri, Modifier.size(40.dp), corner = 9.dp)
+                            Artwork(next.uri, Modifier.size(46.dp), corner = 9.dp)
                         }
                     }
                 }
@@ -343,11 +343,11 @@ private fun NpQueue(player: PlayerConnection, p: NP, onFold: () -> Unit, modifie
             Box(Modifier.size(48.dp).clip(CircleShape).clickable(onClick = onFold), contentAlignment = Alignment.Center) {
                 Icon(Icons.Rounded.KeyboardArrowDown, "Replier", Modifier.size(32.dp), tint = p.text)
             }
-            Text("File d'attente", color = p.text, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+            Text("File d'attente", color = p.text, fontSize = 22.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
             Spacer(Modifier.width(8.dp))
             Text(
                 if (player.queue.isEmpty()) "(0)" else "(${player.currentIndex + 1} / ${player.queue.size})",
-                color = p.text, fontSize = 19.sp, maxLines = 1, modifier = Modifier.weight(1f),
+                color = p.text, fontSize = 21.sp, maxLines = 1, modifier = Modifier.weight(1f),
             )
             Box(Modifier.size(44.dp).clip(CircleShape).clickable(enabled = player.queue.isNotEmpty()) { saving = true }, contentAlignment = Alignment.Center) {
                 Icon(Icons.AutoMirrored.Rounded.PlaylistAdd, "Enregistrer la file comme liste", Modifier.size(26.dp), tint = p.light)
@@ -372,9 +372,9 @@ private fun NpQueue(player: PlayerConnection, p: NP, onFold: () -> Unit, modifie
                     ) { Artwork(entry.uri, Modifier.fillMaxSize(), sizePx = 160, corner = 12.dp) }
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
-                        Text(entry.title, maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 17.sp,
+                        Text(entry.title, maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 20.sp,
                             color = if (current) Color.White else p.text, fontWeight = FontWeight.SemiBold)
-                        Text(entry.subtitle, maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 14.sp,
+                        Text(entry.subtitle, maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 16.sp,
                             color = if (current) Color.White else p.soft)
                     }
                     Box {
