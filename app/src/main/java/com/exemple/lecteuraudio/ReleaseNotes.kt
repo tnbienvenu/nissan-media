@@ -16,6 +16,10 @@ object ReleaseNotes {
     private val raw = listOf(
         ReleaseNote(
             CURRENT, "04/12/2026", listOf(
+                "Double appui sur Précédent ou Suivant (lecteurs audio et vidéo) : passe au dossier ou à la liste de lecture précédent / suivant.",
+                "Au démarrage : le dernier lecteur utilisé (audio ou vidéo) s'ouvre, chargé du dernier fichier, en pause, à sa position.",
+                "Police Inter embarquée : textes plus nets et plus réguliers sur tout l'écran.",
+                "Lecteur audio : un appui sur l'analyseur de spectre ouvre l'égaliseur.",
                 "Nouveau lecteur paysage « bleu nuit » (skin par défaut, mode jour et nuit) : file d'attente à gauche, pochette et spectre au centre, commandes agrandies à droite, boutons PAROLES et VIDÉO.",
                 "Bandeau du bas : heure, date, vitesse du véhicule (GPS du boîtier : bleu jusqu'à 60 km/h, orange de 61 à 100, rouge au-delà) et « À venir » avec la pochette du titre suivant.",
                 "Textes du lecteur et de la file d'attente réduits ; la vitesse demande l'autorisation de localisation une seule fois, rien n'est enregistré.",

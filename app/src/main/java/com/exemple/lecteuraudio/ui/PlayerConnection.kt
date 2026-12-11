@@ -85,6 +85,7 @@ class PlayerConnection {
     private val listener = object : Player.Listener {
         override fun onEvents(player: Player, events: Player.Events) {
             refresh(player, events.contains(Player.EVENT_TIMELINE_CHANGED))
+            if (events.contains(Player.EVENT_IS_PLAYING_CHANGED) && player.isPlaying) appContext?.let { com.exemple.lecteuraudio.VideoPlayerActivity.markAudio(it) }
             if (events.containsAny(Player.EVENT_TIMELINE_CHANGED, Player.EVENT_MEDIA_ITEM_TRANSITION, Player.EVENT_IS_PLAYING_CHANGED, Player.EVENT_SHUFFLE_MODE_ENABLED_CHANGED, Player.EVENT_REPEAT_MODE_CHANGED)) saveState()
         }
     }

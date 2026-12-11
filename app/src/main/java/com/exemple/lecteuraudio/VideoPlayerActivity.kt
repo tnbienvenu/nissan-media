@@ -83,13 +83,58 @@ class VideoPlayerActivity : ComponentActivity() {
         private const val EXTRA_URIS = "uris"
         private const val EXTRA_TITLES = "titles"
         private const val EXTRA_START = "start"
+        private const val EXTRA_RESTORE = "restore"
+        private const val EXTRA_POSITION = "position"
         private const val PREFS = "positions_video"
+        private const val LAST = "last_video"
 
         fun intent(context: Context, videos: List<Video>, startIndex: Int): Intent =
             Intent(context, VideoPlayerActivity::class.java)
                 .putStringArrayListExtra(EXTRA_URIS, ArrayList(videos.map { it.uri.toString() }))
                 .putStringArrayListExtra(EXTRA_TITLES, ArrayList(videos.map { it.title }))
                 .putExtra(EXTRA_START, startIndex)
+
+        /** Dernier lecteur utilisé : vrai si c'était la vidéo (sert au choix de l'écran de démarrage). */
+        fun lastWasVideo(context: Context): Boolean =
+            context.getSharedPreferences("last_player", Context.MODE_PRIVATE).getString("kind", null) == "VIDEO"
+
+        /** Enregistre que c'est l'audio qui a été lu en dernier. */
+        fun markAudio(context: Context) {
+            context.applicationContext.getSharedPreferences("last_player", Context.MODE_PRIVATE).edit().putString("kind", "AUDIO").apply()
+        }
+
+        /** Intent qui rouvre la dernière vidéo, en pause, à la position où elle s'était arrêtée. */
+        fun restoreIntent(context: Context): Intent? {
+            val sp = context.getSharedPreferences(LAST, Context.MODE_PRIVATE)
+            val raw = sp.getString("uris", null) ?: return null
+            val uris = runCatching { org.json.JSONArray(raw) }.getOrNull() ?: return null
+            val titles = runCatching { org.json.JSONArray(sp.getString("titles", "[]")) }.getOrNull()
+            if (uris.length() == 0) return null
+            return Intent(context, VideoPlayerActivity::class.java)
+                .putStringArrayListExtra(EXTRA_URIS, ArrayList((0 until uris.length()).map { uris.getString(it) }))
+                .putStringArrayListExtra(EXTRA_TITLES, ArrayList((0 until uris.length()).map { titles?.optString(it) ?: "" }))
+                .putExtra(EXTRA_START, sp.getInt("index", 0))
+                .putExtra(EXTRA_POSITION, sp.getLong("pos", 0L))
+                .putExtra(EXTRA_RESTORE, true)
+        }
+    }
+
+    /** Reprise au démarrage de l'application : la vidéo est chargée et laissée en pause, une seule fois. */
+    private var restorePaused = false
+
+    /** Mémorise la file, la vidéo en cours et la position pour la reprise au prochain démarrage. */
+    private fun saveLast(p: Player) {
+        if (p.mediaItemCount == 0) return
+        val uris = org.json.JSONArray(); val titles = org.json.JSONArray()
+        for (i in 0 until p.mediaItemCount) {
+            val m = p.getMediaItemAt(i)
+            uris.put(m.localConfiguration?.uri?.toString() ?: m.mediaId)
+            titles.put(m.mediaMetadata.title?.toString() ?: "")
+        }
+        getSharedPreferences(LAST, MODE_PRIVATE).edit()
+            .putString("uris", uris.toString()).putString("titles", titles.toString())
+            .putInt("index", p.currentMediaItemIndex).putLong("pos", p.currentPosition.coerceAtLeast(0L)).apply()
+        getSharedPreferences("last_player", MODE_PRIVATE).edit().putString("kind", "VIDEO").apply()
     }
 
     private enum class Panel { NONE, LIST }
@@ -383,7 +428,9 @@ class VideoPlayerActivity : ComponentActivity() {
 
         val startIndex = if (savedIndex >= 0) savedIndex.coerceIn(0, items.lastIndex)
             else intent.getIntExtra(EXTRA_START, 0).coerceIn(0, items.lastIndex)
+        val restoring = intent.getBooleanExtra(EXTRA_RESTORE, false) && savedPosition == C.TIME_UNSET && savedIndex < 0
         val startPosition = if (savedPosition != C.TIME_UNSET) savedPosition
+            else if (restoring) intent.getLongExtra(EXTRA_POSITION, 0L)
             else resumePosition(items[startIndex])
 
         playerView.player = p
@@ -391,8 +438,9 @@ class VideoPlayerActivity : ComponentActivity() {
         p.setMediaItems(items, startIndex, startPosition)
         p.repeatMode = desiredRepeatMode(items.size)
         p.prepare()
-        p.play()
+        if (restoring) intent.removeExtra(EXTRA_RESTORE) else p.play()
         player = p
+        saveLast(p)
         lastMediaId = items[startIndex].mediaId
         refreshQueue(p)
     }
@@ -419,6 +467,7 @@ class VideoPlayerActivity : ComponentActivity() {
         savedIndex = p.currentMediaItemIndex
         savedPosition = p.currentPosition
         rememberPosition(p)
+        saveLast(p)
         playerView.player = null
         p.release()
         player = null
