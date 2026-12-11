@@ -14,9 +14,13 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
@@ -172,6 +176,15 @@ private fun App(player: PlayerConnection, vm: LibraryViewModel = viewModel()) {
 
     // Fond « verre liquide » : pochette floue derrière toute l'interface
     com.exemple.lecteuraudio.ui.GlassBackdrop(player.currentUri)
+    // Bleu nuit : fond noir derrière le lecteur, et barre d'état (heure, réseau) toujours noire
+    if (com.exemple.lecteuraudio.ui.LocalSkin.current.vinyl) {
+        if (screen == Screen.NOW_PLAYING) Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.Black))
+        Box(
+            Modifier.fillMaxWidth()
+                .windowInsetsTopHeight(WindowInsets.statusBars)
+                .background(androidx.compose.ui.graphics.Color.Black)
+        )
+    }
     // Blue Silver Glass : le fond du lecteur paysage couvre aussi la zone des barres système
     if (screen == Screen.NOW_PLAYING && com.exemple.lecteuraudio.ui.LocalSkin.current.bsg &&
         androidx.compose.ui.platform.LocalConfiguration.current.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
