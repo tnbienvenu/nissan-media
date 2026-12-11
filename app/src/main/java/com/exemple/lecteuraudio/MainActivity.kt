@@ -171,6 +171,14 @@ private fun App(player: PlayerConnection, vm: LibraryViewModel = viewModel()) {
         if (!restored) { if (screen == Screen.NOW_PLAYING) screen = Screen.HOME }
         else if (!hadSavedScreen) screen = Screen.NOW_PLAYING
     }
+    // Dernier lecteur utilisé = vidéo : on rouvre le lecteur vidéo, chargé de la dernière vidéo, en pause, à sa position
+    LaunchedEffect(Unit) {
+        if (StartState.videoChecked) return@LaunchedEffect
+        StartState.videoChecked = true
+        if (com.exemple.lecteuraudio.VideoPlayerActivity.lastWasVideo(context)) {
+            com.exemple.lecteuraudio.VideoPlayerActivity.restoreIntent(context)?.let { runCatching { context.startActivity(it) } }
+        }
+    }
     // Position sauvegardée régulièrement pour la reprise
     LaunchedEffect(player.controller) { while (true) { kotlinx.coroutines.delay(5000); player.saveState() } }
 
@@ -245,4 +253,4 @@ private fun App(player: PlayerConnection, vm: LibraryViewModel = viewModel()) {
 }
 
 /** Vrai une fois la reprise de démarrage traitée (dure autant que le processus, pas une rotation d'écran). */
-private object StartState { var done = false }
+private object StartState { var done = false; var videoChecked = false }

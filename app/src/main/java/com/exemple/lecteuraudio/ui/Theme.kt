@@ -10,7 +10,10 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import com.exemple.lecteuraudio.R
 import androidx.compose.ui.unit.sp
 
 /** Palette « tableau de bord » : noir profond, bleu électrique, argent. */
@@ -48,7 +51,32 @@ private val colors = darkColorScheme(
     outline = Color(0xFF2A3340),
 )
 
-private val base = Typography()
+/** Police Inter embarquée : tracé net et régulier à toutes les tailles, identique sur tous les appareils. */
+val InterFont = FontFamily(
+    Font(R.font.inter_light, FontWeight.Light),
+    Font(R.font.inter_regular, FontWeight.Normal),
+    Font(R.font.inter_medium, FontWeight.Medium),
+    Font(R.font.inter_semibold, FontWeight.SemiBold),
+    Font(R.font.inter_bold, FontWeight.Bold),
+    Font(R.font.inter_extrabold, FontWeight.ExtraBold),
+)
+
+/** Applique la police à tous les styles du thème, sans marge de police parasite. */
+private fun Typography.withInter(): Typography {
+    fun TextStyle.f() = copy(
+        fontFamily = InterFont,
+        platformStyle = androidx.compose.ui.text.PlatformTextStyle(includeFontPadding = false),
+    )
+    return copy(
+        displayLarge = displayLarge.f(), displayMedium = displayMedium.f(), displaySmall = displaySmall.f(),
+        headlineLarge = headlineLarge.f(), headlineMedium = headlineMedium.f(), headlineSmall = headlineSmall.f(),
+        titleLarge = titleLarge.f(), titleMedium = titleMedium.f(), titleSmall = titleSmall.f(),
+        bodyLarge = bodyLarge.f(), bodyMedium = bodyMedium.f(), bodySmall = bodySmall.f(),
+        labelLarge = labelLarge.f(), labelMedium = labelMedium.f(), labelSmall = labelSmall.f(),
+    )
+}
+
+private val base = Typography().withInter()
 
 /** Libellés en capitales très espacées, à la manière des instruments de bord. */
 private val typography = base.copy(
@@ -60,7 +88,7 @@ private val typography = base.copy(
 )
 
 /** Style des petits titres de section (« BIBLIOTHÈQUE », « ÉGALISEUR »...). */
-val SectionTitle = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 4.sp)
+val SectionTitle = TextStyle(fontFamily = InterFont, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 4.sp)
 
 /** Flat design, jour : aplats bleu très clair, texte bleu nuit (pack autoradio). */
 private val flatDay = lightColorScheme(
