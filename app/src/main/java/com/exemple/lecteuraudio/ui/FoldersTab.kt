@@ -2,7 +2,6 @@ package com.exemple.lecteuraudio.ui
 
 import android.content.Context
 import android.content.Intent
-import android.provider.MediaStore
 import android.widget.Toast
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -189,10 +188,26 @@ fun FoldersTab(
     )
 }
 
-/** Relance l'analyse du stockage puis recharge la bibliothèque. */
+/** Relance l'analyse du stockage : les fichiers audio trouvés sont soumis au scanner média, puis la bibliothèque est rechargée. */
 fun rescanLibrary(context: Context, reload: () -> Unit) {
     Toast.makeText(context, "Analyse de la bibliothèque…", Toast.LENGTH_SHORT).show()
-    if (android.os.Build.VERSION.SDK_INT >= 29) runCatching { MediaStore.scanVolume(context.contentResolver, MediaStore.VOLUME_EXTERNAL_PRIMARY) }
-    reload()
-    android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ reload() }, 4000)
+    val app = context.applicationContext
+    Thread {
+        val exts = setOf("mp3", "m4a", "aac", "flac", "ogg", "opus", "wav", "wma", "ape")
+        val found = ArrayList<String>()
+        fun walk(dir: java.io.File, depth: Int) {
+            if (depth > 6 || found.size > 20000) return
+            dir.listFiles()?.forEach { f ->
+                if (f.name.startsWith(".")) return@forEach
+                if (f.isDirectory) { if (f.name != "Android") walk(f, depth + 1) }
+                else if (f.extension.lowercase() in exts) found += f.absolutePath
+            }
+        }
+        runCatching { walk(android.os.Environment.getExternalStorageDirectory(), 0) }
+        val handler = android.os.Handler(android.os.Looper.getMainLooper())
+        if (found.isEmpty()) { handler.post { reload() }; return@Thread }
+        android.media.MediaScannerConnection.scanFile(app, found.toTypedArray(), null) { _, _ -> }
+        handler.postDelayed({ reload() }, 3000)
+        handler.postDelayed({ reload() }, 8000)
+    }.start()
 }
