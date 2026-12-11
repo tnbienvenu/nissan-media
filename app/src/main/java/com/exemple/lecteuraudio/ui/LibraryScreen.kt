@@ -131,10 +131,11 @@ fun MusicSection(
                 t.sortedWith(compareBy({ it.album.lowercase() }, { it.trackNumber })))
         }.sortedBy { it.title.lowercase() }
     }
-    val folders = remember(tracks) {
-        val base = tracks.groupBy { it.folder }.map { (name, t) ->
+    var folderSort by remember { mutableStateOf(FolderSort.saved(ctx)) }
+    val folders = remember(tracks, folderSort) {
+        val base = folderSort.sort(tracks.groupBy { it.folder }.map { (name, t) ->
             TrackGroup(name, "${t.size} titres", t.sortedBy { it.title.lowercase() })
-        }.sortedBy { it.title.lowercase() }
+        })
         // Lecture enchaînée : le dossier choisi, puis les suivants
         base.mapIndexed { i, g -> g.copy(chain = base.drop(i).flatMap { it.tracks }) }
     }
@@ -187,7 +188,13 @@ fun MusicSection(
                     LibTab.LISTES -> playlists()
                     LibTab.TITRES -> AllTracks(tracks, player, addTracks, searchOpen, onCloseSearch)
                     LibTab.ARTISTES -> GroupList(artists, player) { openGroup = it }
-                    LibTab.DOSSIERS -> GroupList(folders, player) { openGroup = it }
+                    LibTab.DOSSIERS -> FoldersTab(
+                        folders, player, folderSort,
+                        onSort = { folderSort = it; UiPrefs.put(ctx, "folder_sort", it.name) },
+                        onRescan = { rescanLibrary(ctx) { vm.load() } },
+                        onAddToPlaylist = addTracks,
+                        onOpen = { openGroup = it },
+                    )
                     LibTab.GENRES -> GroupList(genres, player) { openGroup = it }
                 }
             }

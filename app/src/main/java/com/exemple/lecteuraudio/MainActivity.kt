@@ -2,6 +2,7 @@ package com.exemple.lecteuraudio
 
 import android.Manifest
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
 import android.os.Build
@@ -64,6 +65,22 @@ private enum class Screen { HOME, NOW_PLAYING, EQUALIZER, SETTINGS, ABOUT, GROUP
 
 class MainActivity : ComponentActivity() {
 
+    companion object { const val EXTRA_OPEN_TAB = "open_tab" }
+
+    /** Raccourci « Dossiers » du lanceur : ouvre la bibliothèque sur l'onglet demandé. */
+    private fun applyShortcut(i: Intent?) {
+        val tab = i?.getStringExtra(EXTRA_OPEN_TAB) ?: return
+        com.exemple.lecteuraudio.ui.UiPrefs.put(this, "libtab", tab)
+        com.exemple.lecteuraudio.ui.UiPrefs.put(this, "section", "MUSIQUE")
+        com.exemple.lecteuraudio.ui.UiPrefs.put(this, "screen", "HOME")
+        i.removeExtra(EXTRA_OPEN_TAB)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        if (intent.hasExtra(EXTRA_OPEN_TAB)) { applyShortcut(intent); recreate() }
+    }
+
     private val player = PlayerConnection()
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -83,6 +100,7 @@ class MainActivity : ComponentActivity() {
         com.exemple.lecteuraudio.data.PlayStats.init(this)
         com.exemple.lecteuraudio.ui.GlassSettings.init(this)
         com.exemple.lecteuraudio.ui.SkinSettings.init(this)
+        applyShortcut(intent)
         setContent { LecteurTheme { App(player) } }
     }
 
