@@ -467,7 +467,7 @@ private fun Controls(player: PlayerConnection, track: Track?, accent: Color, mod
                 Icon(Icons.Rounded.Shuffle, "Aléatoire", modifier = Modifier.size(28.dp),
                     tint = if (player.shuffle) accent else Ink.copy(alpha = 0.45f))
             }
-            IconButton(onClick = player::previous, modifier = Modifier.size(64.dp)) {
+            IconButton(onClick = rememberDoubleClick(player::previous, player::previousGroup), modifier = Modifier.size(64.dp)) {
                 Icon(Icons.Rounded.SkipPrevious, "Précédent", modifier = Modifier.size(46.dp), tint = Ink)
             }
             IconButton(onClick = player::togglePlay,
@@ -478,7 +478,7 @@ private fun Controls(player: PlayerConnection, track: Track?, accent: Color, mod
                     tint = if (LocalSkin.current.flatNight) FlatColors.NightBackground else Color.White,
                 )
             }
-            IconButton(onClick = player::next, modifier = Modifier.size(64.dp)) {
+            IconButton(onClick = rememberDoubleClick(player::next, player::nextGroup), modifier = Modifier.size(64.dp)) {
                 Icon(Icons.Rounded.SkipNext, "Suivant", modifier = Modifier.size(46.dp), tint = Ink)
             }
             IconButton(onClick = player::cycleRepeat, modifier = Modifier.size(56.dp)) {

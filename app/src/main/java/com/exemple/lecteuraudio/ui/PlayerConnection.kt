@@ -15,6 +15,8 @@ import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import com.exemple.lecteuraudio.PlaybackService
+import com.exemple.lecteuraudio.data.PlayGroups
+import com.exemple.lecteuraudio.data.PlaylistRepository
 import com.exemple.lecteuraudio.data.Track
 import com.google.common.util.concurrent.ListenableFuture
 import java.util.Locale
@@ -173,6 +175,31 @@ class PlayerConnection {
     fun togglePlay() { controller?.let { if (it.isPlaying) it.pause() else it.play() } }
     fun next() { controller?.seekToNext() }
     fun previous() { controller?.seekToPrevious() }
+
+    /** Bibliothèque audio connue (renseignée par l'écran principal) : sert à trouver les dossiers voisins. */
+    var library: List<Track> = emptyList()
+
+    /** Double appui sur Suivant : premier titre du dossier ou de la liste de lecture suivante. */
+    fun nextGroup() = jumpGroup(+1)
+
+    /** Double appui sur Précédent : premier titre du dossier ou de la liste de lecture précédente. */
+    fun previousGroup() = jumpGroup(-1)
+
+    private fun jumpGroup(direction: Int) {
+        val c = controller ?: return
+        val lib = library
+        if (lib.isEmpty()) return
+        val groups = PlayGroups.audio(lib, PlaylistRepository.playlists.value)
+        if (groups.size < 2) return
+        val queueIds = queue.mapNotNull { it.mediaId.toLongOrNull() }
+        val folder = lib.firstOrNull { it.id.toString() == currentMediaId }?.folder
+        val target = PlayGroups.neighbour(groups, PlayGroups.current(groups, queueIds, folder), direction) ?: return
+        val byId = lib.associateBy { it.id }
+        val list = target.ids.mapNotNull { byId[it] }
+        if (list.isEmpty()) return
+        play(list, 0, shuffled = c.shuffleModeEnabled)
+        appContext?.let { android.widget.Toast.makeText(it, target.name, android.widget.Toast.LENGTH_SHORT).show() }
+    }
     fun seekTo(ms: Long) { controller?.seekTo(ms) }
     fun toggleShuffle() { controller?.let { it.shuffleModeEnabled = !it.shuffleModeEnabled } }
     fun cycleRepeat() {

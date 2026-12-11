@@ -505,7 +505,7 @@ fun MiniPlayer(player: PlayerConnection, onOpen: () -> Unit, extended: Boolean =
                 )
             }
             if (extended) {
-                IconButton(onClick = player::previous, modifier = Modifier.size(56.dp)) {
+                IconButton(onClick = rememberDoubleClick(player::previous, player::previousGroup), modifier = Modifier.size(56.dp)) {
                     Icon(Icons.Rounded.SkipPrevious, "Précédent", modifier = Modifier.size(34.dp))
                 }
             }
@@ -516,7 +516,7 @@ fun MiniPlayer(player: PlayerConnection, onOpen: () -> Unit, extended: Boolean =
                 )
             }
             if (extended) {
-                IconButton(onClick = player::next, modifier = Modifier.size(56.dp)) {
+                IconButton(onClick = rememberDoubleClick(player::next, player::nextGroup), modifier = Modifier.size(56.dp)) {
                     Icon(Icons.Rounded.SkipNext, "Suivant", modifier = Modifier.size(34.dp))
                 }
             }

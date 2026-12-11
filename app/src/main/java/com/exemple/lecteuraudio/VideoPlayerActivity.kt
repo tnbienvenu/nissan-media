@@ -48,6 +48,7 @@ import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import com.exemple.lecteuraudio.audio.EqualizerSettings
+import com.exemple.lecteuraudio.data.PlayGroups
 import com.exemple.lecteuraudio.data.Playlist
 import com.exemple.lecteuraudio.normalization.LoudnessAnalyzer
 import com.exemple.lecteuraudio.normalization.LoudnessSettings
@@ -386,6 +387,7 @@ class VideoPlayerActivity : ComponentActivity() {
             else resumePosition(items[startIndex])
 
         playerView.player = p
+        setupSkipButtons()
         p.setMediaItems(items, startIndex, startPosition)
         p.repeatMode = desiredRepeatMode(items.size)
         p.prepare()
@@ -457,20 +459,58 @@ class VideoPlayerActivity : ComponentActivity() {
                 toast("La liste « ${playlist.name} » est vide")
                 return@launch
             }
-            val p = player ?: return@launch
-            rememberPosition(p)
-            val items = videos.map { item(it.uri, it.title) }
-            p.setMediaItems(items, 0, storedPosition(items[0]))
-            p.repeatMode = desiredRepeatMode(items.size)
-            p.prepare()
-            p.play()
-            // Pour retrouver cette liste si l'écran est recréé
-            intent = intent(this@VideoPlayerActivity, videos, 0)
-            savedIndex = -1
-            savedPosition = C.TIME_UNSET
-            lastMediaId = items[0].mediaId
-            refreshQueue(p)
-            toast("Lecture de « ${playlist.name} »")
+            startVideos(videos, "« ${playlist.name} »")
+        }
+    }
+
+    private fun startVideos(videos: List<Video>, label: String) {
+        val p = player ?: return
+        rememberPosition(p)
+        val items = videos.map { item(it.uri, it.title) }
+        p.setMediaItems(items, 0, storedPosition(items[0]))
+        p.repeatMode = desiredRepeatMode(items.size)
+        p.prepare()
+        p.play()
+        // Pour retrouver cette liste si l'écran est recréé
+        intent = intent(this@VideoPlayerActivity, videos, 0)
+        savedIndex = -1
+        savedPosition = C.TIME_UNSET
+        lastMediaId = items[0].mediaId
+        refreshQueue(p)
+        toast("Lecture de $label")
+    }
+
+    /** Double appui sur Suivant / Précédent : première vidéo du dossier ou de la liste voisine. */
+    private fun jumpVideoGroup(direction: Int) {
+        lifecycleScope.launch {
+            val all = runCatching { VideoRepository.loadVideos(this@VideoPlayerActivity) }.getOrDefault(emptyList())
+            val groups = PlayGroups.video(all, PlaylistRepository.playlists.value)
+            if (groups.size < 2) return@launch
+            val byId = all.associateBy { it.id }
+            val queueIds = queue.mapNotNull { it.mediaStoreId }
+            val folder = queue.getOrNull(currentIndex)?.mediaStoreId?.let { byId[it]?.folder }
+            val target = PlayGroups.neighbour(groups, PlayGroups.current(groups, queueIds, folder), direction) ?: return@launch
+            val videos = target.ids.mapNotNull { byId[it] }
+            if (videos.isNotEmpty()) startVideos(videos, "« ${target.name} »")
+        }
+    }
+
+    /** Boutons Suivant / Précédent de la barre de lecture : appui simple = vidéo voisine, double = dossier ou liste voisine. */
+    private fun setupSkipButtons() {
+        var last = 0L
+        fun click(direction: Int, single: () -> Unit) {
+            val now = android.os.SystemClock.uptimeMillis()
+            if (now - last < 400L) { last = 0L; jumpVideoGroup(direction) } else { last = now; single() }
+        }
+        playerView.findViewById<View>(androidx.media3.ui.R.id.exo_next)?.setOnClickListener {
+            click(+1) { player?.let { p -> if (p.hasNextMediaItem()) jumpTo(p.nextMediaItemIndex) } }
+        }
+        playerView.findViewById<View>(androidx.media3.ui.R.id.exo_prev)?.setOnClickListener {
+            click(-1) {
+                player?.let { p ->
+                    if (p.currentPosition > 5_000 || !p.hasPreviousMediaItem()) p.seekTo(0) else jumpTo(p.previousMediaItemIndex)
+                }
+            }
         }
     }
 
