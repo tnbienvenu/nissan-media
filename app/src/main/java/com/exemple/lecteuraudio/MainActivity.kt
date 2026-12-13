@@ -102,6 +102,7 @@ class MainActivity : ComponentActivity() {
         com.exemple.lecteuraudio.ui.GlassSettings.init(this)
         com.exemple.lecteuraudio.ui.SkinSettings.init(this)
         applyShortcut(intent)
+        com.exemple.lecteuraudio.audio.ReverseGear.start(this)
         setContent { LecteurTheme { App(player) } }
     }
 
@@ -126,6 +127,11 @@ class MainActivity : ComponentActivity() {
             return true
         }
         return super.dispatchKeyEvent(event)
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        com.exemple.lecteuraudio.audio.ReverseGear.record("Écran", if (hasFocus) "l'application a le focus" else "l'application perd le focus")
     }
 
     override fun onStop() {

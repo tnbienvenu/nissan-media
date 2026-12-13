@@ -16,6 +16,7 @@ object ReleaseNotes {
     private val raw = listOf(
         ReleaseNote(
             CURRENT, "04/12/2026", listOf(
+                "Marche arrière : le volume baisse de 12 dB puis remonte progressivement (audio et vidéo). Bouton de simulation et journal de diagnostic dans Paramètres pour identifier le signal du boîtier.",
                 "Reprise automatique de la lecture (audio et vidéo) à la fin d'un appel téléphonique (Paramètres → Lecture).",
                 "Rescannage automatique (Paramètres → Bibliothèque) : au démarrage et à la connexion d'une clé USB ou d'une carte SD.",
                 "Onglet Dossiers : menu ⋮ avec Sélectionner (lire, ajouter à la file ou à une liste), Rescanner, Ajouter à l'accueil (raccourci du lanceur) et Options de la liste (tri des dossiers).",
