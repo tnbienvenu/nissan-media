@@ -249,6 +249,14 @@ fun SettingsScreen(tracks: List<Track>, onBack: () -> Unit) {
             lib.scanOnMount,
         ) { v -> LibrarySettings.update { it.copy(scanOnMount = v) } }
 
+        HorizontalDivider(Modifier.padding(vertical = 12.dp))
+        Text("LECTURE", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+        SwitchRow(
+            "Reprendre après un appel téléphonique",
+            "Si un appel interrompt la lecture (audio ou vidéo), elle repart automatiquement à la fin de l'appel. Une pause faite par toi n'est jamais relancée.",
+            lib.resumeAfterCall,
+        ) { v -> LibrarySettings.update { it.copy(resumeAfterCall = v) } }
+
         // Diagnostic des commandes du volant
         val keyLog by MediaKeys.log.collectAsStateWithLifecycle()
         HorizontalDivider(Modifier.padding(vertical = 12.dp))

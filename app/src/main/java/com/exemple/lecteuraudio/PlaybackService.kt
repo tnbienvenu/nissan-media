@@ -39,11 +39,13 @@ private val NATIVE_KEYS = setOf(
 class PlaybackService : MediaSessionService() {
 
     private var mediaSession: MediaSession? = null
+    private var callResume: com.exemple.lecteuraudio.audio.CallResume? = null
 
     @OptIn(UnstableApi::class)
     override fun onCreate() {
         super.onCreate()
         EqualizerSettings.init(this)
+        com.exemple.lecteuraudio.data.LibrarySettings.init(this)
         com.exemple.lecteuraudio.audio.SoundSettings.init(this)
         LoudnessSettings.init(this)
         LoudnessStore.init(this)
@@ -80,6 +82,7 @@ class PlaybackService : MediaSessionService() {
             }
         })
 
+        callResume = com.exemple.lecteuraudio.audio.CallResume(this, player)
         mediaSession = MediaSession.Builder(this, player)
             .setCallback(object : MediaSession.Callback {
                 // Les pistes envoyées par l'interface portent leur adresse dans requestMetadata
@@ -158,6 +161,7 @@ class PlaybackService : MediaSessionService() {
         serviceScope.coroutineContext[kotlinx.coroutines.Job]?.cancel()
         broadcastReceiver?.let { runCatching { unregisterReceiver(it) } }
         broadcastReceiver = null
+        callResume?.release(); callResume = null
         mediaSession?.run {
             player.release()
             release()

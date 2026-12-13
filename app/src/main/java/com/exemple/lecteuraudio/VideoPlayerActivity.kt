@@ -121,6 +121,7 @@ class VideoPlayerActivity : ComponentActivity() {
 
     /** Reprise au démarrage de l'application : la vidéo est chargée et laissée en pause, une seule fois. */
     private var restorePaused = false
+    private var callResume: com.exemple.lecteuraudio.audio.CallResume? = null
 
     /** Mémorise la file, la vidéo en cours et la position pour la reprise au prochain démarrage. */
     private fun saveLast(p: Player) {
@@ -391,6 +392,8 @@ class VideoPlayerActivity : ComponentActivity() {
             .setMediaSourceFactory(DefaultMediaSourceFactory(this, TaggingExtractorsFactory()))
             .build()
 
+        com.exemple.lecteuraudio.data.LibrarySettings.init(this)
+        callResume = com.exemple.lecteuraudio.audio.CallResume(this, p)
         p.addListener(object : Player.Listener {
             override fun onMediaMetadataChanged(mediaMetadata: MediaMetadata) {
                 titleView.text = mediaMetadata.title ?: ""
@@ -468,6 +471,7 @@ class VideoPlayerActivity : ComponentActivity() {
         savedPosition = p.currentPosition
         rememberPosition(p)
         saveLast(p)
+        callResume?.release(); callResume = null
         playerView.player = null
         p.release()
         player = null
