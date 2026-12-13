@@ -238,6 +238,16 @@ fun SettingsScreen(tracks: List<Track>, onBack: () -> Unit) {
                 if (dup > 0) " $dup doublon${if (dup > 1) "s" else ""} détecté${if (dup > 1) "s" else ""}." else "",
             lib.hideDuplicates,
         ) { v -> LibrarySettings.update { it.copy(hideDuplicates = v) } }
+        SwitchRow(
+            "Rescannage au démarrage",
+            "À chaque ouverture, la bibliothèque est analysée en arrière-plan pour détecter les nouveaux fichiers.",
+            lib.scanOnStart,
+        ) { v -> LibrarySettings.update { it.copy(scanOnStart = v) } }
+        SwitchRow(
+            "Rescannage à la connexion d'un support",
+            "Quand une clé USB ou une carte SD est branchée, la bibliothèque est mise à jour automatiquement.",
+            lib.scanOnMount,
+        ) { v -> LibrarySettings.update { it.copy(scanOnMount = v) } }
 
         // Diagnostic des commandes du volant
         val keyLog by MediaKeys.log.collectAsStateWithLifecycle()

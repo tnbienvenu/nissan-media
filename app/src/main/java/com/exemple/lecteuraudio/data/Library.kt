@@ -9,7 +9,7 @@ import java.util.Locale
 
 /** Réglages de la bibliothèque. */
 object LibrarySettings {
-    data class State(val hideDuplicates: Boolean = true)
+    data class State(val hideDuplicates: Boolean = true, val scanOnStart: Boolean = true, val scanOnMount: Boolean = true)
 
     private val _state = MutableStateFlow(State())
     val state: StateFlow<State> = _state
@@ -20,13 +20,13 @@ object LibrarySettings {
         if (prefs != null) return
         val p = context.applicationContext.getSharedPreferences("bibliotheque", Context.MODE_PRIVATE)
         prefs = p
-        _state.value = State(hideDuplicates = p.getBoolean("hideDup", true))
+        _state.value = State(p.getBoolean("hideDup", true), p.getBoolean("scanStart", true), p.getBoolean("scanMount", true))
     }
 
     fun update(transform: (State) -> State) {
         val s = transform(_state.value)
         _state.value = s
-        prefs?.edit()?.putBoolean("hideDup", s.hideDuplicates)?.apply()
+        prefs?.edit()?.putBoolean("hideDup", s.hideDuplicates)?.putBoolean("scanStart", s.scanOnStart)?.putBoolean("scanMount", s.scanOnMount)?.apply()
     }
 }
 

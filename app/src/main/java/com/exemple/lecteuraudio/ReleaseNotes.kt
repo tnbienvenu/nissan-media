@@ -16,6 +16,7 @@ object ReleaseNotes {
     private val raw = listOf(
         ReleaseNote(
             CURRENT, "04/12/2026", listOf(
+                "Rescannage automatique (Paramètres → Bibliothèque) : au démarrage et à la connexion d'une clé USB ou d'une carte SD.",
                 "Onglet Dossiers : menu ⋮ avec Sélectionner (lire, ajouter à la file ou à une liste), Rescanner, Ajouter à l'accueil (raccourci du lanceur) et Options de la liste (tri des dossiers).",
                 "Double appui sur Précédent ou Suivant (lecteurs audio et vidéo) : passe au dossier ou à la liste de lecture précédent / suivant.",
                 "Au démarrage : le dernier lecteur utilisé (audio ou vidéo) s'ouvre, chargé du dernier fichier, en pause, à sa position.",
