@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -178,6 +179,27 @@ private fun App(player: PlayerConnection, vm: LibraryViewModel = viewModel()) {
     LaunchedEffect(Unit) { if (!musicGranted || !videoGranted) launcher.launch(permissions) }
     LaunchedEffect(musicGranted) { if (musicGranted) vm.load() }
     LaunchedEffect(videoGranted) { if (videoGranted) vm.loadVideos() }
+    // Rescannage automatique : au démarrage, puis à la connexion d'une clé USB ou d'une carte SD
+    val libCfg by com.exemple.lecteuraudio.data.LibrarySettings.state.collectAsStateWithLifecycle()
+    LaunchedEffect(musicGranted) {
+        if (musicGranted && libCfg.scanOnStart && !StartState.scanned) {
+            StartState.scanned = true
+            com.exemple.lecteuraudio.ui.rescanLibrary(context, silent = true) { vm.load(); vm.loadVideos() }
+        }
+    }
+    DisposableEffect(musicGranted, libCfg.scanOnMount) {
+        if (!musicGranted || !libCfg.scanOnMount) return@DisposableEffect onDispose {}
+        val receiver = object : android.content.BroadcastReceiver() {
+            override fun onReceive(c: Context, i: Intent) {
+                com.exemple.lecteuraudio.ui.rescanLibrary(context, silent = true) { vm.load(); vm.loadVideos() }
+            }
+        }
+        val filter = android.content.IntentFilter().apply {
+            addAction(Intent.ACTION_MEDIA_MOUNTED); addDataScheme("file")
+        }
+        runCatching { androidx.core.content.ContextCompat.registerReceiver(context, receiver, filter, androidx.core.content.ContextCompat.RECEIVER_EXPORTED) }
+        onDispose { runCatching { context.unregisterReceiver(receiver) } }
+    }
     // Au démarrage : écran lecteur avec la dernière piste chargée (en pause), sinon la bibliothèque
     val libTracks by vm.tracks.collectAsStateWithLifecycle()
     LaunchedEffect(libTracks) { player.library = libTracks }
@@ -271,4 +293,4 @@ private fun App(player: PlayerConnection, vm: LibraryViewModel = viewModel()) {
 }
 
 /** Vrai une fois la reprise de démarrage traitée (dure autant que le processus, pas une rotation d'écran). */
-private object StartState { var done = false; var videoChecked = false }
+private object StartState { var done = false; var videoChecked = false; var scanned = false }

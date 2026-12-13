@@ -189,8 +189,8 @@ fun FoldersTab(
 }
 
 /** Relance l'analyse du stockage : les fichiers audio trouvés sont soumis au scanner média, puis la bibliothèque est rechargée. */
-fun rescanLibrary(context: Context, reload: () -> Unit) {
-    Toast.makeText(context, "Analyse de la bibliothèque…", Toast.LENGTH_SHORT).show()
+fun rescanLibrary(context: Context, silent: Boolean = false, reload: () -> Unit) {
+    if (!silent) Toast.makeText(context, "Analyse de la bibliothèque…", Toast.LENGTH_SHORT).show()
     val app = context.applicationContext
     Thread {
         val exts = setOf("mp3", "m4a", "aac", "flac", "ogg", "opus", "wav", "wma", "ape")
