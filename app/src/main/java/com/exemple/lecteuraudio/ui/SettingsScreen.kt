@@ -257,6 +257,32 @@ fun SettingsScreen(tracks: List<Track>, onBack: () -> Unit) {
             lib.resumeAfterCall,
         ) { v -> LibrarySettings.update { it.copy(resumeAfterCall = v) } }
 
+        // Marche arrière
+        val revLog by com.exemple.lecteuraudio.audio.ReverseGear.log.collectAsStateWithLifecycle()
+        val reversing by com.exemple.lecteuraudio.audio.ReverseGear.active.collectAsStateWithLifecycle()
+        HorizontalDivider(Modifier.padding(vertical = 12.dp))
+        Text("MARCHE ARRIÈRE", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+        SwitchRow(
+            "Baisser le volume en marche arrière",
+            "Le volume baisse de 12 dB dès que la marche arrière est détectée, puis remonte progressivement. S'applique à l'audio et à la vidéo.",
+            lib.reduceInReverse,
+        ) { v -> LibrarySettings.update { it.copy(reduceInReverse = v) } }
+        OutlinedButton(onClick = { com.exemple.lecteuraudio.audio.ReverseGear.setManual(!com.exemple.lecteuraudio.audio.ReverseGear.isManual()) }) {
+            Text(if (reversing) "ARRÊTER LA SIMULATION" else "SIMULER LA MARCHE ARRIÈRE")
+        }
+        Spacer(Modifier.height(6.dp))
+        Text(
+            "Android ne signale pas la marche arrière. Journal de diagnostic : enclenche la marche arrière, " +
+                "puis reviens ici et montre-moi les lignes qui apparaissent à ce moment.",
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(Modifier.height(6.dp))
+        if (revLog.isEmpty()) Text("Aucun événement enregistré.", style = MaterialTheme.typography.bodySmall)
+        else {
+            revLog.take(25).forEach { line -> Text(line, style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace) }
+            OutlinedButton(onClick = { com.exemple.lecteuraudio.audio.ReverseGear.clearLog() }, modifier = Modifier.padding(top = 6.dp)) { Text("EFFACER") }
+        }
+
         // Diagnostic des commandes du volant
         val keyLog by MediaKeys.log.collectAsStateWithLifecycle()
         HorizontalDivider(Modifier.padding(vertical = 12.dp))

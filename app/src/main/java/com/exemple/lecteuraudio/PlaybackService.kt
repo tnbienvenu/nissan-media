@@ -83,6 +83,8 @@ class PlaybackService : MediaSessionService() {
         })
 
         callResume = com.exemple.lecteuraudio.audio.CallResume(this, player)
+        com.exemple.lecteuraudio.audio.ReverseGear.start(this)
+        com.exemple.lecteuraudio.audio.ReverseDucker(serviceScope) { f -> player.volume = f }
         mediaSession = MediaSession.Builder(this, player)
             .setCallback(object : MediaSession.Callback {
                 // Les pistes envoyées par l'interface portent leur adresse dans requestMetadata

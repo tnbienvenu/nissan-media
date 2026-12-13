@@ -121,6 +121,9 @@ class VideoPlayerActivity : ComponentActivity() {
 
     /** Reprise au démarrage de l'application : la vidéo est chargée et laissée en pause, une seule fois. */
     private var restorePaused = false
+    private var duckJob: kotlinx.coroutines.CoroutineScope? = null
+    private var duckFactor = 1f
+    private var videoBaseVolume = 1f
     private var callResume: com.exemple.lecteuraudio.audio.CallResume? = null
 
     /** Mémorise la file, la vidéo en cours et la position pour la reprise au prochain démarrage. */
@@ -394,6 +397,11 @@ class VideoPlayerActivity : ComponentActivity() {
 
         com.exemple.lecteuraudio.data.LibrarySettings.init(this)
         callResume = com.exemple.lecteuraudio.audio.CallResume(this, p)
+        com.exemple.lecteuraudio.audio.ReverseGear.start(this)
+        duckJob?.let { kotlinx.coroutines.cancel(it) }
+        duckJob = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Main).also { sc ->
+            com.exemple.lecteuraudio.audio.ReverseDucker(sc) { f -> duckFactor = f; p.volume = videoBaseVolume * f }
+        }
         p.addListener(object : Player.Listener {
             override fun onMediaMetadataChanged(mediaMetadata: MediaMetadata) {
                 titleView.text = mediaMetadata.title ?: ""
@@ -472,6 +480,7 @@ class VideoPlayerActivity : ComponentActivity() {
         rememberPosition(p)
         saveLast(p)
         callResume?.release(); callResume = null
+        duckJob?.let { kotlinx.coroutines.cancel(it) }; duckJob = null
         playerView.player = null
         p.release()
         player = null
@@ -623,8 +632,9 @@ class VideoPlayerActivity : ComponentActivity() {
         val p = player
         if (audio.isVolumeFixed || softwareVolume) {
             // Appareil à volume fixe (certains autoradios) : on règle le volume du lecteur
-            val v = ((p?.volume ?: 1f) + delta).coerceIn(0f, 1f)
-            p?.volume = v
+            val v = (videoBaseVolume + delta).coerceIn(0f, 1f)
+            videoBaseVolume = v
+            p?.volume = v * duckFactor
             volumeIndicator.show(v)
             return
         }
