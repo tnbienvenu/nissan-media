@@ -398,7 +398,7 @@ class VideoPlayerActivity : ComponentActivity() {
         com.exemple.lecteuraudio.data.LibrarySettings.init(this)
         callResume = com.exemple.lecteuraudio.audio.CallResume(this, p)
         com.exemple.lecteuraudio.audio.ReverseGear.start(this)
-        duckJob?.let { kotlinx.coroutines.cancel(it) }
+        duckJob?.coroutineContext?.get(kotlinx.coroutines.Job)?.cancel()
         duckJob = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Main).also { sc ->
             com.exemple.lecteuraudio.audio.ReverseDucker(sc) { f -> duckFactor = f; p.volume = videoBaseVolume * f }
         }
@@ -480,7 +480,7 @@ class VideoPlayerActivity : ComponentActivity() {
         rememberPosition(p)
         saveLast(p)
         callResume?.release(); callResume = null
-        duckJob?.let { kotlinx.coroutines.cancel(it) }; duckJob = null
+        duckJob?.coroutineContext?.get(kotlinx.coroutines.Job)?.cancel(); duckJob = null
         playerView.player = null
         p.release()
         player = null
