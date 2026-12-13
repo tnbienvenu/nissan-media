@@ -288,7 +288,7 @@ fun VinylNowPlaying(
                 val speed by rememberSpeedKmh()
                 val clock by produceState("", Unit) {
                     val tf = java.text.SimpleDateFormat("HH:mm", java.util.Locale.FRANCE)
-                    val df = java.text.SimpleDateFormat("EEE dd MMM yyyy", java.util.Locale.FRANCE)
+                    val df = java.text.SimpleDateFormat("EEE d MMM", java.util.Locale.FRANCE)
                     while (true) { val n = java.util.Date(); value = tf.format(n) + "|" + df.format(n); delay(1000) }
                 }
                 val next = player.queue.getOrNull(player.currentIndex + 1)
@@ -300,7 +300,16 @@ fun VinylNowPlaying(
                     Row(Modifier.weight(0.33f), verticalAlignment = Alignment.Bottom) {
                         Text(clock.substringBefore('|'), color = p.text, fontSize = 30.sp, fontWeight = FontWeight.ExtraBold)
                         Spacer(Modifier.width(10.dp))
-                        Text(clock.substringAfter('|', ""), color = p.soft, fontSize = 22.sp, modifier = Modifier.padding(bottom = 4.dp), maxLines = 1)
+                        // Date dans une bulle, comme l'indicateur de date de Google Photos (sans mention en dessous)
+                        Box(
+                            Modifier.padding(bottom = 2.dp)
+                                .clip(androidx.compose.foundation.shape.RoundedCornerShape(50))
+                                .background(p.text.copy(alpha = 0.14f))
+                                .padding(horizontal = 16.dp, vertical = 6.dp),
+                        ) {
+                            Text(clock.substringAfter('|', "").replaceFirstChar { it.uppercase() }, color = p.text, fontSize = 22.sp,
+                                fontWeight = FontWeight.Medium, maxLines = 1)
+                        }
                     }
                     Box(Modifier.width(1.dp).height(30.dp).background(p.line))
                     Row(Modifier.weight(0.23f), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.Bottom) {
