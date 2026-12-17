@@ -123,8 +123,10 @@ fun MatinaleScreen(onBack: () -> Unit) {
 
         SwitchLine("Activer la matinale RFI automatique",
             "À la connexion Bluetooth de l'autoradio, dans la plage horaire choisie.", cfg.enabled) { v -> MatinaleSettings.update { it.copy(enabled = v) } }
+        SwitchLine("Journal Afrique", "Le dernier journal parlé de RFI Afrique", cfg.playAfrica) { v -> MatinaleSettings.update { it.copy(playAfrica = v) } }
+        SwitchLine("Journal Monde", "Puis le dernier journal parlé de RFI Monde", cfg.playWorld) { v -> MatinaleSettings.update { it.copy(playWorld = v) } }
         SwitchLine("Lancer la musique après le flash RFI",
-            "Reprend la dernière file de Nissan Média dès la fin de la lecture vocale. Aucune vidéo n'est lancée.", cfg.playMusicAfter) { v -> MatinaleSettings.update { it.copy(playMusicAfter = v) } }
+            "Reprend la dernière file de Nissan Média dès la fin des journaux. Aucune vidéo n'est lancée.", cfg.playMusicAfter) { v -> MatinaleSettings.update { it.copy(playMusicAfter = v) } }
 
         // Autoradio
         HorizontalDivider(Modifier.padding(vertical = 8.dp))
@@ -149,9 +151,7 @@ fun MatinaleScreen(onBack: () -> Unit) {
         }
         SliderLine("Délai après la connexion", "${cfg.delaySeconds} s", cfg.delaySeconds.toFloat(), 0f..20f, 19) { v -> MatinaleSettings.update { it.copy(delaySeconds = v.roundToInt()) } }
         SliderLine("Anti-répétition", "${cfg.repeatGuardMinutes} min", cfg.repeatGuardMinutes.toFloat(), 0f..720f, 71) { v -> MatinaleSettings.update { it.copy(repeatGuardMinutes = (v / 10f).roundToInt() * 10) } }
-        SliderLine("Titres Afrique", "${cfg.maxAfrica}", cfg.maxAfrica.toFloat(), 0f..10f, 9) { v -> MatinaleSettings.update { it.copy(maxAfrica = v.roundToInt()) } }
-        SliderLine("Titres Monde", "${cfg.maxWorld}", cfg.maxWorld.toFloat(), 0f..10f, 9) { v -> MatinaleSettings.update { it.copy(maxWorld = v.roundToInt()) } }
-        SliderLine("Vitesse de la voix", String.format(Locale.FRANCE, "%.1f×", cfg.ttsRate), cfg.ttsRate, 0.8f..1.4f, 5) { v -> MatinaleSettings.update { it.copy(ttsRate = (v * 10f).roundToInt() / 10f) } }
+        SliderLine("Durée maximale par journal", if (cfg.maxJournalMinutes == 0) "en entier" else "${cfg.maxJournalMinutes} min", cfg.maxJournalMinutes.toFloat(), 0f..60f, 11) { v -> MatinaleSettings.update { it.copy(maxJournalMinutes = (v / 5f).roundToInt() * 5) } }
 
         // Permissions
         HorizontalDivider(Modifier.padding(vertical = 8.dp))

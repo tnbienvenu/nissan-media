@@ -85,4 +85,19 @@ class MatinaleTest {
         assertEquals("10:05", MatinaleRules.formatMinutes(605))
         assertNotNull(RfiFeed.AFRICA_URL)
     }
+
+    @Test fun dernierJournalPrefereLesJournaux() {
+        val eps = listOf(
+            RfiEpisode("Tranche d'information afrique 04/11 05h43 GMT", 300L, "u1"),
+            RfiEpisode("Journal afrique 04/11/2026 05h30 GMT", 200L, "u2"),
+            RfiEpisode("Journal afrique 04/11/2026 04h30 GMT", 100L, "u3"),
+        )
+        assertEquals("u2", RfiFeed.latestJournal(eps)?.url)
+    }
+
+    @Test fun dernierJournalSansTitreJournal() {
+        val eps = listOf(RfiEpisode("Tranche A", 100L, "a"), RfiEpisode("Tranche B", 200L, "b"))
+        assertEquals("b", RfiFeed.latestJournal(eps)?.url)
+        assertNull(RfiFeed.latestJournal(emptyList()))
+    }
 }

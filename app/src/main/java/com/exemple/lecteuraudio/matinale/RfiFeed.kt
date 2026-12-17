@@ -14,7 +14,13 @@ import java.util.Locale
 /** Un article des flux RSS de RFI. */
 data class RfiItem(val title: String, val publishedMs: Long)
 
+/** Un épisode audio d'un podcast RFI (journal parlé). */
+data class RfiEpisode(val title: String, val publishedMs: Long, val url: String)
+
 object RfiFeed {
+    const val JOURNAL_AFRICA_URL = "https://apis.rfi.fr/products/get_product/fov-rfi-fr-get-journaux-podcast-v2-afrique?token_application=975d23b8-7a07-11e8-9f62-005056a90194"
+    const val JOURNAL_WORLD_URL = "https://apis.rfi.fr/products/get_product/fov-rfi-fr-get-journaux-podcast-v2-monde?token_application=975d23b8-7a07-11e8-9f62-005056a90194"
+
     const val AFRICA_URL = "https://www.rfi.fr/fr/afrique/rss"
     const val WORLD_URL = "https://www.rfi.fr/fr/rss"
 
@@ -143,6 +149,66 @@ object RfiFeed {
             c.setRequestProperty("Accept", "application/rss+xml, application/xml, text/xml")
             if (c.responseCode !in 200..299) error("HTTP ${c.responseCode}")
             return c.inputStream.use { parse(it) }
+        } finally {
+            c.disconnect()
+        }
+    }
+
+    /** Lit un flux podcast : titre, date et adresse du fichier audio de chaque `<item>`. */
+    fun parseEpisodes(input: InputStream): List<RfiEpisode> {
+        val parser = Xml.newPullParser()
+        parser.setFeature(XmlPullParser.FEATURE_PROCESS_NAMESPACES, false)
+        parser.setInput(input, null)
+        val out = ArrayList<RfiEpisode>()
+        var inItem = false
+        var title: String? = null
+        var date: String? = null
+        var url: String? = null
+        var event = parser.eventType
+        while (event != XmlPullParser.END_DOCUMENT) {
+            when (event) {
+                XmlPullParser.START_TAG -> when (parser.name) {
+                    "item" -> { inItem = true; title = null; date = null; url = null }
+                    "title" -> if (inItem) title = readText(parser)
+                    "pubDate" -> if (inItem) date = readText(parser)
+                    "enclosure", "media:content" -> if (inItem && url == null) {
+                        val u = parser.getAttributeValue(null, "url")
+                        val type = parser.getAttributeValue(null, "type").orEmpty()
+                        if (!u.isNullOrBlank() && (type.isEmpty() || type.startsWith("audio"))) url = u.trim()
+                    }
+                }
+                XmlPullParser.END_TAG -> if (parser.name == "item") {
+                    inItem = false
+                    val u = url
+                    if (!u.isNullOrBlank()) out += RfiEpisode(title?.let { clean(it) }.orEmpty(), date?.let { parseDate(it) } ?: 0L, u)
+                }
+            }
+            event = parser.next()
+        }
+        return out
+    }
+
+    /**
+     * Dernier journal : on préfère les épisodes intitulés « Journal… » (les « Tranche d'information » durent
+     * plus longtemps) ; à défaut, le plus récent de tous. À date égale, l'ordre du flux décide.
+     */
+    fun latestJournal(episodes: List<RfiEpisode>): RfiEpisode? {
+        if (episodes.isEmpty()) return null
+        val journals = episodes.filter { it.title.trim().startsWith("journal", ignoreCase = true) }
+        val pool = journals.ifEmpty { episodes }
+        return pool.withIndex().maxWithOrNull(compareBy({ it.value.publishedMs }, { -it.index }))?.value
+    }
+
+    fun fetchEpisodes(url: String): List<RfiEpisode> {
+        val c = URL(url).openConnection() as HttpURLConnection
+        try {
+            c.connectTimeout = 8_000
+            c.readTimeout = 10_000
+            c.instanceFollowRedirects = true
+            c.setRequestProperty("User-Agent", "NissanMedia/1.0 (Android)")
+            c.setRequestProperty("Accept", "application/rss+xml, application/xml, text/xml")
+            if (c.responseCode !in 200..299) error("HTTP ${c.responseCode}")
+            return c.inputStream.use { parseEpisodes(it) }
         } finally {
             c.disconnect()
         }

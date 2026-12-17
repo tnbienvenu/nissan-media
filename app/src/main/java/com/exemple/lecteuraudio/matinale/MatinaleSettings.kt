@@ -20,6 +20,11 @@ data class MatinaleState(
     val endMinutes: Int = 10 * 60,
     val delaySeconds: Int = 10,
     val repeatGuardMinutes: Int = 120,
+    /** Journaux parlés à jouer : Afrique d'abord, puis Monde. */
+    val playAfrica: Boolean = true,
+    val playWorld: Boolean = true,
+    /** Durée maximale de chaque journal en minutes ; 0 = en entier. */
+    val maxJournalMinutes: Int = 20,
     val maxAfrica: Int = 5,
     val maxWorld: Int = 5,
     val ttsRate: Float = 1.0f,
@@ -54,6 +59,9 @@ object MatinaleSettings {
             endMinutes = p.getInt("end", d.endMinutes),
             delaySeconds = p.getInt("delay", d.delaySeconds).coerceIn(0, 20),
             repeatGuardMinutes = p.getInt("guard", d.repeatGuardMinutes).coerceIn(0, 1440),
+            playAfrica = p.getBoolean("playAfrica", d.playAfrica),
+            playWorld = p.getBoolean("playWorld", d.playWorld),
+            maxJournalMinutes = p.getInt("maxJournal", d.maxJournalMinutes).coerceIn(0, 60),
             maxAfrica = p.getInt("maxAfrica", d.maxAfrica).coerceIn(0, 10),
             maxWorld = p.getInt("maxWorld", d.maxWorld).coerceIn(0, 10),
             ttsRate = p.getFloat("rate", d.ttsRate).coerceIn(0.8f, 1.4f),
@@ -68,6 +76,7 @@ object MatinaleSettings {
             ?.putString("addr", s.deviceAddress)?.putString("name", s.deviceName)
             ?.putInt("start", s.startMinutes)?.putInt("end", s.endMinutes)
             ?.putInt("delay", s.delaySeconds)?.putInt("guard", s.repeatGuardMinutes)
+            ?.putBoolean("playAfrica", s.playAfrica)?.putBoolean("playWorld", s.playWorld)?.putInt("maxJournal", s.maxJournalMinutes)
             ?.putInt("maxAfrica", s.maxAfrica)?.putInt("maxWorld", s.maxWorld)
             ?.putFloat("rate", s.ttsRate)?.putLong("lastRun", s.lastRunMs)
             ?.putString("history", JSONArray(s.history).toString())

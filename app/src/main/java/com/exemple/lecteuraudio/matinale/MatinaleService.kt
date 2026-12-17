@@ -14,10 +14,14 @@ import android.media.AudioFocusRequest
 import android.media.AudioManager
 import android.os.Build
 import android.os.IBinder
-import android.speech.tts.TextToSpeech
-import android.speech.tts.UtteranceProgressListener
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
+import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
+import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import com.exemple.lecteuraudio.MainActivity
@@ -48,8 +52,7 @@ import kotlin.coroutines.resume
 data class MatinaleStatus(val running: Boolean = false, val label: String = "Au repos")
 
 /**
- * Matinale RFI : attente de stabilisation du routage audio, lecture vocale des titres RFI des dernières
- * 24 h, puis lancement de la musique de Nissan Média. Service de premier plan (mediaPlayback) avec bouton Stop.
+ * Matinale RFI : attente de stabilisation du routage audio, lecture du dernier journal parlé de RFI Afrique puis de RFI Monde, puis lancement de la musique de Nissan Média. Service de premier plan (mediaPlayback) avec bouton Stop.
  */
 class MatinaleService : Service() {
 
@@ -59,8 +62,6 @@ class MatinaleService : Service() {
         const val EXTRA_TEST = "test"
         private const val CHANNEL = "matinale"
         private const val NOTIF_ID = 4210
-        /** Durée maximale d'une lecture vocale : au-delà, on passe à la musique. */
-        private const val SPEECH_TIMEOUT_MS = 4 * 60_000L
 
         private val _status = MutableStateFlow(MatinaleStatus())
         val status: StateFlow<MatinaleStatus> = _status
@@ -90,10 +91,9 @@ class MatinaleService : Service() {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var job: Job? = null
-    private var tts: TextToSpeech? = null
+    private var journalPlayer: ExoPlayer? = null
     private var focusRequest: AudioFocusRequest? = null
     private var controllerFuture: ListenableFuture<MediaController>? = null
-    private var speechDone: CompletableDeferred<Unit>? = null
     private var finished = false
     private lateinit var audioManager: AudioManager
 
@@ -169,21 +169,12 @@ class MatinaleService : Service() {
                 delay(1000)
             }
 
-            // 2. Titres RFI des dernières 24 heures
-            step("Récupération des actualités RFI…")
-            val headlines = loadHeadlines(cfg)
-            val failed = headlines.failed
-
-            // 3. Lecture vocale
+            // 2. Journaux parlés RFI : Afrique puis Monde
             pauseMusic()
-            step("Lecture du flash RFI")
-            val speech = buildSpeech(headlines)
-            spoke = speak(speech, cfg.ttsRate)
-            note = when {
-                failed && headlines.africa.isEmpty() && headlines.world.isEmpty() -> "flux RFI indisponible"
-                headlines.africa.isEmpty() && headlines.world.isEmpty() -> "aucun titre récent"
-                else -> "${headlines.africa.size} Afrique + ${headlines.world.size} Monde"
-            }
+            val notes = ArrayList<String>()
+            if (cfg.playAfrica) { val r = playJournal("Journal Afrique", RfiFeed.JOURNAL_AFRICA_URL, cfg.maxJournalMinutes); notes += r; if (r.startsWith("lu")) spoke = true }
+            if (cfg.playWorld) { val r = playJournal("Journal Monde", RfiFeed.JOURNAL_WORLD_URL, cfg.maxJournalMinutes); notes += r; if (r.startsWith("lu")) spoke = true }
+            note = if (notes.isEmpty()) "aucun journal activé" else notes.joinToString(" ; ")
 
             // 4. Musique
             abandonFocus()
@@ -205,94 +196,54 @@ class MatinaleService : Service() {
         }
     }
 
-    private class Headlines(val africa: List<RfiItem>, val world: List<RfiItem>, val failed: Boolean)
+    // ---------- Journaux parlés ----------
 
-    private suspend fun loadHeadlines(cfg: MatinaleState): Headlines = withContext(Dispatchers.IO) {
-        val now = System.currentTimeMillis()
-        val a = async { runCatching { RfiFeed.fetch(RfiFeed.AFRICA_URL) } }
-        val w = async { runCatching { RfiFeed.fetch(RfiFeed.WORLD_URL) } }
-        val ra = a.await()
-        val rw = w.await()
-        val seen = HashSet<String>()
-        val africa = RfiFeed.select(ra.getOrDefault(emptyList()), now, cfg.maxAfrica, seen)
-        val world = RfiFeed.select(rw.getOrDefault(emptyList()), now, cfg.maxWorld, seen)
-        Headlines(africa, world, ra.isFailure || rw.isFailure)
-    }
-
-    /** Texte à dire : introduction, titres Afrique, titres Monde. Liste de phrases (une pause entre chacune). */
-    private fun buildSpeech(h: Headlines): List<String> {
-        if (h.africa.isEmpty() && h.world.isEmpty()) {
-            return listOf(if (h.failed) "Le flash R F I est indisponible pour le moment." else "Aucune actualité R F I dans les dernières vingt-quatre heures.")
+    /** Joue le dernier épisode du flux ; retourne un court compte rendu pour l'historique. */
+    private suspend fun playJournal(name: String, feedUrl: String, maxMinutes: Int): String {
+        step("$name : recherche du dernier journal…")
+        val episode = withContext(Dispatchers.IO) {
+            runCatching { RfiFeed.latestJournal(RfiFeed.fetchEpisodes(feedUrl)) }
         }
-        val out = ArrayList<String>()
-        out += "Flash info R F I. Voici les titres des dernières vingt-quatre heures."
-        if (h.africa.isNotEmpty()) { out += "En Afrique."; h.africa.forEach { out += sentence(it.title) } }
-        if (h.world.isNotEmpty()) { out += "Dans le monde."; h.world.forEach { out += sentence(it.title) } }
-        out += "Fin du flash. Bonne route."
-        return out
+        val ep = episode.getOrNull()
+            ?: return if (episode.isFailure) "$name indisponible (${episode.exceptionOrNull()?.javaClass?.simpleName})" else "$name : aucun épisode"
+        step("$name : ${ep.title}")
+        val ok = playAudio(ep.url, if (maxMinutes <= 0) 90 else maxMinutes)
+        return if (ok) "lu : $name" else "$name : lecture impossible"
     }
 
-    private fun sentence(title: String) = if (title.last() in ".!?…") title else "$title."
-
-    // ---------- Voix ----------
-
-    private suspend fun initTts(rate: Float): TextToSpeech? = suspendCancellableCoroutine { cont ->
-        var engine: TextToSpeech? = null
-        engine = TextToSpeech(applicationContext) { status ->
-            val e = engine
-            if (status != TextToSpeech.SUCCESS || e == null) { if (cont.isActive) cont.resume(null); return@TextToSpeech }
-            val lang = e.setLanguage(Locale.FRENCH)
-            if (lang == TextToSpeech.LANG_MISSING_DATA || lang == TextToSpeech.LANG_NOT_SUPPORTED) {
-                e.shutdown(); if (cont.isActive) cont.resume(null); return@TextToSpeech
-            }
-            e.setAudioAttributes(
-                AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build(),
+    /** Lit un fichier audio distant jusqu'à sa fin (ou [maxMinutes]) ; false si la lecture échoue. */
+    private suspend fun playAudio(url: String, maxMinutes: Int): Boolean {
+        val http = DefaultHttpDataSource.Factory().setAllowCrossProtocolRedirects(true).setUserAgent("NissanMedia/1.0 (Android)")
+        val player = ExoPlayer.Builder(this)
+            .setMediaSourceFactory(DefaultMediaSourceFactory(http))
+            .setAudioAttributes(
+                androidx.media3.common.AudioAttributes.Builder()
+                    .setUsage(androidx.media3.common.C.USAGE_MEDIA)
+                    .setContentType(androidx.media3.common.C.AUDIO_CONTENT_TYPE_SPEECH).build(),
+                true,
             )
-            e.setSpeechRate(rate)
-            if (cont.isActive) cont.resume(e)
+            .build()
+        journalPlayer = player
+        try {
+            val result = withTimeoutOrNull(maxMinutes * 60_000L) {
+                suspendCancellableCoroutine<Boolean> { cont ->
+                    player.addListener(object : Player.Listener {
+                        override fun onPlaybackStateChanged(state: Int) { if (state == Player.STATE_ENDED && cont.isActive) cont.resume(true) }
+                        override fun onPlayerError(error: PlaybackException) { if (cont.isActive) cont.resume(false) }
+                    })
+                    player.setMediaItem(MediaItem.fromUri(url))
+                    player.prepare()
+                    player.play()
+                }
+            }
+            return result ?: true // durée maximale atteinte : on coupe et on passe à la suite
+        } finally {
+            runCatching { player.release() }
+            if (journalPlayer === player) journalPlayer = null
         }
-        cont.invokeOnCancellation { engine?.shutdown() }
-    }
-
-    /** Dit les phrases les unes après les autres ; retourne true si la lecture est allée au bout. */
-    private suspend fun speak(sentences: List<String>, rate: Float): Boolean {
-        val engine = initTts(rate)
-        if (engine == null) { MatinaleSettings.addHistory("Synthèse vocale française indisponible"); return false }
-        tts = engine
-        requestFocus()
-        val done = CompletableDeferred<Unit>()
-        speechDone = done
-        val lastId = "rfi-last"
-        engine.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
-            override fun onStart(utteranceId: String?) {}
-            override fun onDone(utteranceId: String?) { if (utteranceId == lastId) done.complete(Unit) }
-            @Deprecated("Deprecated in Java")
-            override fun onError(utteranceId: String?) { done.complete(Unit) }
-            override fun onError(utteranceId: String?, errorCode: Int) { done.complete(Unit) }
-        })
-        sentences.forEachIndexed { i, text ->
-            val id = if (i == sentences.lastIndex) lastId else "rfi-$i"
-            engine.speak(text, TextToSpeech.QUEUE_ADD, null, id)
-            if (i != sentences.lastIndex) engine.playSilentUtterance(if (text.endsWith("monde.") || text.endsWith("Afrique.")) 300 else 650, TextToSpeech.QUEUE_ADD, "pause-$i")
-        }
-        val finished = withTimeoutOrNull(SPEECH_TIMEOUT_MS) { done.await(); true } ?: false
-        engine.stop()
-        engine.shutdown()
-        tts = null
-        speechDone = null
-        return finished
     }
 
     // ---------- Focus audio ----------
-
-    private fun requestFocus() {
-        val req = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
-            .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
-            .setOnAudioFocusChangeListener { }
-            .build()
-        focusRequest = req
-        audioManager.requestAudioFocus(req)
-    }
 
     private fun abandonFocus() {
         focusRequest?.let { audioManager.abandonAudioFocusRequest(it) }
@@ -340,9 +291,8 @@ class MatinaleService : Service() {
         finished = true
         job?.cancel()
         job = null
-        runCatching { tts?.stop(); tts?.shutdown() }
-        tts = null
-        speechDone?.complete(Unit)
+        runCatching { journalPlayer?.release() }
+        journalPlayer = null
         abandonFocus()
         controllerFuture?.let { MediaController.releaseFuture(it) }
         controllerFuture = null
@@ -358,7 +308,7 @@ class MatinaleService : Service() {
 
     override fun onDestroy() {
         scope.cancel()
-        runCatching { tts?.shutdown() }
+        runCatching { journalPlayer?.release() }
         busy.set(false)
         super.onDestroy()
     }
