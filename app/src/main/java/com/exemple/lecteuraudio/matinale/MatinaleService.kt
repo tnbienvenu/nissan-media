@@ -307,7 +307,7 @@ class MatinaleService : Service() {
         controllerFuture = future
         return withTimeoutOrNull(10_000L) {
             suspendCancellableCoroutine { cont ->
-                future.addListener({ if (cont.isActive) cont.resume(runCatching { future.get() }.getOrNull()) }, ContextCompat.getMainExecutor(this))
+                future.addListener({ if (cont.isActive) cont.resume(runCatching { future.get() }.getOrNull()) }, ContextCompat.getMainExecutor(this@MatinaleService))
             }
         }
     }
