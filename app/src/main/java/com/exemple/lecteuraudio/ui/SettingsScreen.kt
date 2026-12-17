@@ -54,7 +54,7 @@ import com.exemple.lecteuraudio.normalization.NormStatus
 import kotlin.math.roundToInt
 
 @Composable
-fun SettingsScreen(tracks: List<Track>, onBack: () -> Unit) {
+fun SettingsScreen(tracks: List<Track>, onBack: () -> Unit, onOpenMatinale: () -> Unit = {}) {
     val s by LoudnessSettings.state.collectAsStateWithLifecycle()
     val progress by LoudnessAnalyzer.progress.collectAsStateWithLifecycle()
     val count by LoudnessStore.count.collectAsStateWithLifecycle()
@@ -67,6 +67,8 @@ fun SettingsScreen(tracks: List<Track>, onBack: () -> Unit) {
             Text("PARAMÈTRES", style = SectionTitle, color = MaterialTheme.colorScheme.secondary)
         }
         AccentLine()
+        Spacer(Modifier.height(16.dp))
+        OutlinedButton(onClick = onOpenMatinale, modifier = Modifier.fillMaxWidth()) { Text("MATINALE RFI : FLASH INFO PUIS MUSIQUE  ›") }
         Spacer(Modifier.height(16.dp))
 
         Text("NORMALISATION DU VOLUME", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)

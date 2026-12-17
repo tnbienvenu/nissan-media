@@ -59,27 +59,7 @@ class PlayerConnection {
     fun restoreLast(byId: Map<Long, Track>, fallback: Track? = null): Boolean {
         val c = controller ?: return false
         val ctx = appContext ?: return false
-        if (c.mediaItemCount > 0) return true
-        val prefs = ctx.getSharedPreferences("last_play", Context.MODE_PRIVATE)
-        val ids = prefs.getString("ids", null)?.split(',')?.mapNotNull { it.toLongOrNull() }
-        if (ids == null) {
-            // Pas d'état enregistré (première ouverture après mise à jour) : dernier titre de l'historique
-            if (fallback == null) return false
-            c.setMediaItems(listOf(fallback.toMediaItem()), 0, 0L)
-            c.prepare()
-            return true
-        }
-        c.shuffleModeEnabled = prefs.getBoolean("shuffle", false)
-        c.repeatMode = prefs.getInt("repeat", Player.REPEAT_MODE_OFF)
-        val savedIndex = prefs.getInt("index", 0)
-        val currentId = ids.getOrNull(savedIndex)
-        val tracks = ids.mapNotNull { byId[it] }
-        if (tracks.isEmpty()) return false
-        // Si le titre repris a été supprimé, on repart du début de la file
-        val index = tracks.indexOfFirst { it.id == currentId }
-        c.setMediaItems(tracks.map { it.toMediaItem() }, index.coerceAtLeast(0), if (index >= 0) prefs.getLong("pos", 0L) else 0L)
-        c.prepare()
-        return true
+        return restoreLastQueue(ctx, c, byId, fallback)
     }
 
     private val listener = object : Player.Listener {
@@ -245,4 +225,33 @@ class PlayerConnection {
         null -> "?"
         else -> mime.substringAfter('/').removePrefix("x-").uppercase()
     }
+}
+
+
+/**
+ * Recharge dans [c] la dernière file lue (titres, position, aléatoire, répétition) sans la lancer.
+ * Utilisée par l'écran au démarrage et par la matinale RFI. Retourne false s'il n'y a rien à reprendre.
+ */
+fun restoreLastQueue(ctx: Context, c: Player, byId: Map<Long, Track>, fallback: Track? = null): Boolean {
+    if (c.mediaItemCount > 0) return true
+    val prefs = ctx.getSharedPreferences("last_play", Context.MODE_PRIVATE)
+    val ids = prefs.getString("ids", null)?.split(',')?.mapNotNull { it.toLongOrNull() }
+    if (ids == null) {
+        // Pas d'état enregistré (première ouverture après mise à jour) : dernier titre de l'historique
+        if (fallback == null) return false
+        c.setMediaItems(listOf(fallback.toMediaItem()), 0, 0L)
+        c.prepare()
+        return true
+    }
+    c.shuffleModeEnabled = prefs.getBoolean("shuffle", false)
+    c.repeatMode = prefs.getInt("repeat", Player.REPEAT_MODE_OFF)
+    val savedIndex = prefs.getInt("index", 0)
+    val currentId = ids.getOrNull(savedIndex)
+    val tracks = ids.mapNotNull { byId[it] }
+    if (tracks.isEmpty()) return false
+    // Si le titre repris a été supprimé, on repart du début de la file
+    val index = tracks.indexOfFirst { it.id == currentId }
+    c.setMediaItems(tracks.map { it.toMediaItem() }, index.coerceAtLeast(0), if (index >= 0) prefs.getLong("pos", 0L) else 0L)
+    c.prepare()
+    return true
 }

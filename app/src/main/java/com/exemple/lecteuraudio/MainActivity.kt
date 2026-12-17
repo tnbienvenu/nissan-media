@@ -62,7 +62,7 @@ private val DIAG_KEYS = setOf(
     android.view.KeyEvent.KEYCODE_ENTER, android.view.KeyEvent.KEYCODE_DPAD_CENTER,
 )
 
-private enum class Screen { HOME, NOW_PLAYING, EQUALIZER, SETTINGS, ABOUT, GROUP }
+private enum class Screen { HOME, NOW_PLAYING, EQUALIZER, SETTINGS, ABOUT, GROUP, MATINALE }
 
 class MainActivity : ComponentActivity() {
 
@@ -102,6 +102,7 @@ class MainActivity : ComponentActivity() {
         com.exemple.lecteuraudio.ui.GlassSettings.init(this)
         com.exemple.lecteuraudio.ui.SkinSettings.init(this)
         applyShortcut(intent)
+        com.exemple.lecteuraudio.matinale.MatinaleSettings.init(this)
         com.exemple.lecteuraudio.audio.ReverseGear.start(this)
         setContent { LecteurTheme { App(player) } }
     }
@@ -156,7 +157,7 @@ private fun App(player: PlayerConnection, vm: LibraryViewModel = viewModel()) {
     }
     LaunchedEffect(screen) {
         val main = when (screen) {
-            Screen.HOME, Screen.SETTINGS, Screen.ABOUT -> Screen.HOME
+            Screen.HOME, Screen.SETTINGS, Screen.ABOUT, Screen.MATINALE -> Screen.HOME
             else -> Screen.NOW_PLAYING
         }
         com.exemple.lecteuraudio.ui.UiPrefs.put(context, "screen", main.name)
@@ -288,7 +289,11 @@ private fun App(player: PlayerConnection, vm: LibraryViewModel = viewModel()) {
             Screen.SETTINGS -> {
                 BackHandler { screen = Screen.HOME }
                 val tracks by vm.tracks.collectAsStateWithLifecycle()
-                SettingsScreen(tracks, onBack = { screen = Screen.HOME })
+                SettingsScreen(tracks, onBack = { screen = Screen.HOME }, onOpenMatinale = { screen = Screen.MATINALE })
+            }
+            Screen.MATINALE -> {
+                BackHandler { screen = Screen.SETTINGS }
+                com.exemple.lecteuraudio.ui.MatinaleScreen(onBack = { screen = Screen.SETTINGS })
             }
             Screen.ABOUT -> {
                 BackHandler { screen = Screen.HOME }
