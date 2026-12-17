@@ -20,24 +20,28 @@ android {
         buildConfigField("long", "BUILD_TIME", "${System.currentTimeMillis()}L")
     }
 
-    // Clé de signature fixe : toutes les versions portent la même signature,
-    // donc chaque nouvel APK s'installe par-dessus le précédent (réglages et listes conservés).
+    // Clé de signature fixe (jamais dans le dépôt) : fournie par l'environnement (secrets GitHub).
+    // Toutes les versions portent la même signature : chaque APK s'installe par-dessus le précédent.
+    val keystoreFile = System.getenv("NM_KEYSTORE_FILE")
+    val hasKey = keystoreFile != null && file(keystoreFile).exists()
     signingConfigs {
-        create("perso") {
-            storeFile = file("nissan-media.keystore")
-            storePassword = "REDACTED"
-            keyAlias = "nissanmedia"
-            keyPassword = "REDACTED"
+        if (hasKey) {
+            create("perso") {
+                storeFile = file(keystoreFile!!)
+                storePassword = System.getenv("NM_KEYSTORE_PASSWORD")
+                keyAlias = "nissanmedia"
+                keyPassword = System.getenv("NM_KEYSTORE_PASSWORD")
+            }
         }
     }
 
     buildTypes {
         debug {
-            signingConfig = signingConfigs.getByName("perso")
+            if (hasKey) signingConfig = signingConfigs.getByName("perso")
         }
         release {
             isMinifyEnabled = false
-            signingConfig = signingConfigs.getByName("perso")
+            if (hasKey) signingConfig = signingConfigs.getByName("perso")
         }
     }
 

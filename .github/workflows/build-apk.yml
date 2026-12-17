@@ -26,6 +26,15 @@ jobs:
         with:
           gradle-version: "8.9"
 
+      - name: Clé de signature (secrets)
+        env:
+          NM_KEYSTORE_B64: ${{ secrets.NM_KEYSTORE_B64 }}
+        run: |
+          if [ -z "$NM_KEYSTORE_B64" ]; then echo "::error::Secret NM_KEYSTORE_B64 manquant"; exit 1; fi
+          echo "$NM_KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/nm.keystore"
+          echo "NM_KEYSTORE_FILE=$RUNNER_TEMP/nm.keystore" >> "$GITHUB_ENV"
+          echo "NM_KEYSTORE_PASSWORD=${{ secrets.NM_KEYSTORE_PASSWORD }}" >> "$GITHUB_ENV"
+
       - name: Tests (sonie BS.1770, saturation, performances)
         run: gradle testDebugUnitTest -PbuildNumber=${{ github.run_number }} --stacktrace
 
