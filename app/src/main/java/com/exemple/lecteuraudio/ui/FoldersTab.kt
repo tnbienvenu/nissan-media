@@ -23,6 +23,7 @@ import androidx.compose.material.icons.rounded.DriveFileMove
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Checklist
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.AlertDialog
@@ -91,7 +92,7 @@ fun pinFoldersShortcut(context: Context) {
 /** Onglet Dossiers : liste, menu (Sélectionner, Rescanner, Ajouter à l'accueil, Options de la liste). */
 @Composable
 fun FoldersTab(
-    folders: List<TrackGroup>,
+    allFolders: List<TrackGroup>,
     player: PlayerConnection,
     sort: FolderSort,
     onSort: (FolderSort) -> Unit,
@@ -104,19 +105,28 @@ fun FoldersTab(
     var selecting by remember { mutableStateOf(false) }
     var selected by remember { mutableStateOf(setOf<String>()) }
     var options by remember { mutableStateOf(false) }
+    var searching by remember { mutableStateOf(false) }
+    var query by remember { mutableStateOf("") }
+    val folders = remember(allFolders, query) {
+        if (query.isBlank()) allFolders
+        else allFolders.filter { g -> matchesQuery(query, g.title, g.tracks.joinToString(" ") { it.title + " " + it.artist }) }
+    }
     val chosen = folders.filter { it.title in selected }
     val chosenTracks = chosen.flatMap { it.tracks }
 
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(
-                if (selecting) "${selected.size} sélectionné(s)" else "${folders.size} dossiers",
+                if (selecting) "${selected.size} sélectionné(s)" else if (query.isBlank()) "${folders.size} dossiers" else "${folders.size} sur ${allFolders.size} dossiers",
                 style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.weight(1f),
             )
             if (selecting) {
                 IconButton(onClick = { selecting = false; selected = emptySet() }) { Icon(Icons.Rounded.Close, "Annuler la sélection") }
-            } else Box {
+            } else IconButton(onClick = { searching = !searching; if (!searching) query = "" }, modifier = Modifier.size(52.dp)) {
+                Icon(Icons.Rounded.Search, "Rechercher un dossier")
+            }
+            if (!selecting) Box {
                 IconButton(onClick = { menu = true }, modifier = Modifier.size(52.dp)) { Icon(Icons.Rounded.MoreVert, "Menu des dossiers") }
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                     DropdownMenuItem(text = { Text("Sélectionner") }, leadingIcon = { Icon(Icons.Rounded.Checklist, null) },
@@ -130,6 +140,7 @@ fun FoldersTab(
                 }
             }
         }
+        if (searching) ListSearchField(query, { query = it }, "Rechercher un dossier ou un titre") { searching = false; query = "" }
         LazyColumn(Modifier.weight(1f)) {
             items(folders, key = { it.title }) { g ->
                 Row(

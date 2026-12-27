@@ -189,7 +189,7 @@ fun MusicSection(
                     LibTab.TITRES -> AllTracks(tracks, player, addTracks, searchOpen, onCloseSearch)
                     LibTab.ARTISTES -> GroupList(artists, player) { openGroup = it }
                     LibTab.DOSSIERS -> FoldersTab(
-                        folders, player, folderSort,
+                        allFolders = folders, player = player, sort = folderSort,
                         onSort = { folderSort = it; UiPrefs.put(ctx, "folder_sort", it.name) },
                         onRescan = { rescanLibrary(ctx) { vm.load() } },
                         onAddToPlaylist = addTracks,

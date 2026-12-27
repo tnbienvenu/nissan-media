@@ -46,6 +46,7 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Shuffle
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.VideoLibrary
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExtendedFloatingActionButton
@@ -90,6 +91,8 @@ fun PlaylistsSection(
     val videosById = remember(videos) { videos.associateBy { it.id } }
 
     var kind by rememberSaveable { mutableStateOf(PlaylistKind.AUDIO) }
+    var searching by rememberSaveable { mutableStateOf(false) }
+    var query by rememberSaveable { mutableStateOf("") }
     var openId by rememberSaveable { mutableStateOf<Long?>(null) }
     var creating by remember { mutableStateOf(false) }
     var justCreated by remember { mutableStateOf<Long?>(null) }
@@ -174,10 +177,26 @@ fun PlaylistsSection(
                 )
             }
 
-            val lists = playlists.filter { it.kind == kind }
-            if (lists.isEmpty() && kind == PlaylistKind.VIDEO) {
+            if (searching) {
+                ListSearchField(query, { query = it }, "Rechercher une liste ou un titre") { searching = false; query = "" }
+            } else Row(Modifier.fillMaxWidth().padding(end = 8.dp), horizontalArrangement = Arrangement.End) {
+                IconButton(onClick = { searching = true }) { Icon(Icons.Rounded.Search, "Rechercher une liste") }
+            }
+
+            val lists = playlists.filter { it.kind == kind }.filter { p ->
+                query.isBlank() || matchesQuery(
+                    query, p.name,
+                    if (p.kind == PlaylistKind.AUDIO) p.itemIds.mapNotNull { tracksById[it] }.joinToString(" ") { it.title + " " + it.artist }
+                    else p.itemIds.mapNotNull { videosById[it] }.joinToString(" ") { it.title },
+                )
+            }
+            val smartShown = if (query.isBlank()) smart else smart.filter { sl ->
+                matchesQuery(query, sl.title, sl.tracks.joinToString(" ") { it.title + " " + it.artist })
+            }
+            if (lists.isEmpty() && smartShown.isEmpty() || (lists.isEmpty() && kind == PlaylistKind.VIDEO)) {
                 Text(
-                    if (kind == PlaylistKind.AUDIO)
+                    if (query.isNotBlank()) "Aucun résultat pour « $query »."
+                    else if (kind == PlaylistKind.AUDIO)
                         "Aucune liste audio.\nCrée-en une, ou utilise le menu ⋮ d'un titre."
                     else "Aucune liste vidéo.\nCrée-en une, ou utilise le menu ⋮ d'une vidéo.",
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -190,7 +209,7 @@ fun PlaylistsSection(
                 contentPadding = PaddingValues(start = 10.dp, end = 10.dp, top = 4.dp, bottom = 96.dp),
             ) {
                 if (kind == PlaylistKind.AUDIO) {
-                    items(smart, key = { "smart_" + it.title }) { sl ->
+                    items(smartShown, key = { "smart_" + it.title }) { sl ->
                         SmartTile(sl,
                             onOpen = { smartOpen = TrackGroup(sl.title, "${sl.tracks.size} chansons", sl.tracks) },
                             onPlay = { player.play(sl.tracks, 0) })

@@ -15,7 +15,9 @@ object ReleaseNotes {
 
     private val raw = listOf(
         ReleaseNote(
-            CURRENT, "04/12/2026", listOf(
+            CURRENT, "27/12/2026", listOf(
+                "Recherche dans les onglets Dossiers et Listes de lecture (nom de la liste ou titre contenu).",
+                "Reprise de la musique après un appel ou toute coupure : l'appli surveille la fin de l'interruption et relance la lecture toute seule.",
                 "Matinale RFI (Paramètres) : à la connexion Bluetooth de l'autoradio le matin, lecture du dernier journal parlé de RFI Afrique puis de RFI Monde (durée maximale réglable), puis lancement de la musique.",
                 "Marche arrière : le volume baisse de 12 dB puis remonte progressivement (audio et vidéo). Bouton de simulation et journal de diagnostic dans Paramètres pour identifier le signal du boîtier.",
                 "Reprise automatique de la lecture (audio et vidéo) à la fin d'un appel téléphonique (Paramètres → Lecture).",
