@@ -62,7 +62,6 @@ home_library() { # l'appli rouvre sur le dernier lecteur : on remonte jusqu'à l
   adb shell am start -n $PKG/.MainActivity; sleep 12
   ensure_landscape
   tap_text "Replier"; sleep 2
-  adb shell input keyevent 4; sleep 3
 }
 home_library
 adb exec-out screencap -p > shots/07_navigation.png
