@@ -56,6 +56,20 @@ adb shell am force-stop $PKG; setmode NUIT
 adb shell am start -n $PKG/.MainActivity; sleep 12
 ensure_landscape
 adb exec-out screencap -p > shots/04_ecran_voiture_nuit.png
+adb shell wm density 200
+adb shell am force-stop $PKG; setmode NUIT
+adb shell am start -n $PKG/.MainActivity; sleep 12
+ensure_landscape
+tap_text "DOSSIERS"; sleep 3
+tap_text "Rechercher un dossier"; sleep 2
+adb shell input text "01"; sleep 2
+adb exec-out screencap -p > shots/05_dossiers_recherche.png
+adb shell am force-stop $PKG; adb shell am start -n $PKG/.MainActivity; sleep 10
+ensure_landscape
+tap_text "LISTES"; sleep 3
+tap_text "Rechercher une liste"; sleep 2
+adb exec-out screencap -p > shots/06_listes_recherche.png
+adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb pull /sdcard/ui.xml shots/ui_listes.xml >/dev/null 2>&1
 adb logcat -d -s AndroidRuntime:E > shots/crash.txt || true
 [ -s shots/crash.txt ] || rm -f shots/crash.txt
 adb shell dumpsys media.audio_flinger >/dev/null 2>&1
