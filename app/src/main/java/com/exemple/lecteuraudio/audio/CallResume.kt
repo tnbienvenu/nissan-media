@@ -38,14 +38,14 @@ class CallResume(context: Context, private val player: Player) {
 
     /**
      * Après une perte de focus définitive (appel, autre application), Android ne redonne pas le focus tout seul :
-     * on vérifie toutes les 1,5 s si le téléphone est libre (mode audio normal) et si le focus est de nouveau
+     * on vérifie toutes les 1,5 s si le téléphone est libre (mode audio normal) et si aucune autre application ne joue de musique et si le focus est de nouveau
      * accordé, puis on relance. S'arrête si l'utilisateur agit (lecture/pause) ou après 3 h.
      */
     private val poll: Runnable = object : Runnable {
         override fun run() {
             if (!interrupted) return
             if (++tries > MAX_TRIES) { interrupted = false; return }
-            if (LibrarySettings.state.value.resumeAfterCall && am.mode == AudioManager.MODE_NORMAL && focusFree()) {
+            if (LibrarySettings.state.value.resumeAfterCall && am.mode == AudioManager.MODE_NORMAL && !am.isMusicActive && focusFree()) {
                 interrupted = false
                 ReverseGear.record("Lecture", "reprise automatique après interruption")
                 player.play()

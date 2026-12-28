@@ -20,7 +20,7 @@ import androidx.compose.ui.unit.dp
 /** Champ « Rechercher » des listes (dossiers, listes de lecture) ; ferme et vide avec la croix. */
 @Composable
 fun ListSearchField(query: String, onQuery: (String) -> Unit, hint: String, onClose: () -> Unit) {
-    val focus = FocusRequester()
+    val focus = androidx.compose.runtime.remember { FocusRequester() }
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
     OutlinedTextField(
         value = query,
